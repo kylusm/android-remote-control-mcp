@@ -92,12 +92,12 @@ fun LanguageSettingsScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                             .selectable(
                                 selected = selected,
                                 role = Role.RadioButton,
                                 onClick = { selectLanguage(option.languageTag) },
-                            )
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
