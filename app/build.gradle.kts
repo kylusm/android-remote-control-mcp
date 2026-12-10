@@ -2,6 +2,7 @@ import org.gradle.process.ExecOperations
 import java.io.FileInputStream
 import java.time.YearMonth
 import java.util.Properties
+import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 
 plugins {
@@ -495,6 +496,17 @@ val generateLocationDb =
         outputDir.set(layout.buildDirectory.dir("generated/locationDb"))
     }
 
+/**
+ * Expands the compressed Simplified Chinese strings into a generated Android resource source set.
+ * The compressed input keeps the repository patch small while the generated output remains a normal
+ * Android values-b+zh+Hans+CN resource for every build variant.
+ */
+val unpackChineseStrings =
+    tasks.register<UnpackChineseStringsTask>("unpackChineseStrings") {
+        archive.set(layout.projectDirectory.file("src/main/locales/strings-zh-Hans-CN.xml.gz"))
+        outputDir.set(layout.buildDirectory.dir("generated/chineseResources"))
+    }
+
 androidComponents {
     // Per-flavor debug applicationId (`…mcp.gms.debug` / `…mcp.foss.debug`) so both debug builds coexist, while
     // the release applicationId stays identical across flavors (`com.danielealbano.androidremotecontrolmcp`).
@@ -507,6 +519,8 @@ androidComponents {
         // Registered as a generated assets source — the generation runs only for variants that package
         // assets (assemble/lint-vital), never for the unit-test path, which uses the committed fixture.
         variant.sources.assets?.addGeneratedSourceDirectory(generateLocationDb, GenerateLocationDbTask::outputDir)
+        // Chinese strings are unpacked into a generated resource source shared by GMS and FOSS variants.
+        variant.sources.res?.addGeneratedSourceDirectory(unpackChineseStrings, UnpackChineseStringsTask::outputDir)
     }
 }
 
@@ -658,6 +672,29 @@ abstract class GenerateLocationDbTask : DefaultTask() {
                 "--out",
                 asset.absolutePath,
             )
+        }
+    }
+}
+
+
+/**
+ * Unpacks a gzip-compressed Android values resource into the generated resource directory.
+ */
+@CacheableTask
+abstract class UnpackChineseStringsTask : DefaultTask() {
+    @get:PathSensitive(PathSensitivity.NONE)
+    @get:InputFile
+    abstract val archive: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun unpack() {
+        val output = outputDir.get().asFile.resolve("values-b+zh+Hans+CN/strings.xml")
+        output.parentFile.mkdirs()
+        GZIPInputStream(archive.get().asFile.inputStream()).use { input ->
+            output.outputStream().use { destination -> input.copyTo(destination) }
         }
     }
 }
