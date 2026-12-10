@@ -82,8 +82,8 @@ fun LanguageSettingsScreen(
             Text(
                 text = stringResource(R.string.settings_language_description),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LANGUAGE_OPTIONS.forEach { option ->
                 val selected = selectedLanguage == option.languageTag
@@ -102,7 +102,7 @@ fun LanguageSettingsScreen(
                     Text(
                         text = stringResource(option.labelRes),
                         modifier = Modifier.weight(1f),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                     RadioButton(
                         selected = selected,
@@ -115,7 +115,7 @@ fun LanguageSettingsScreen(
 }
 
 private fun languageSelection(locales: LocaleList): String {
-    if (locales.isEmpty) return ""
+    if (locales.isEmpty()) return ""
     return when (locales[0].language) {
         "zh" -> "zh-Hans-CN"
         "en" -> "en"
