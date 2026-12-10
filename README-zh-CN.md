@@ -20,7 +20,7 @@
 
 ## 翻译范围
 
-主应用中文资源位于 `app/src/main/res/values-b+zh+Hans+CN/strings.xml`；
-GMS 专属资源位于 `app/src/gms/res/values-b+zh+Hans+CN/strings.xml`。
+主应用中文资源以 gzip 格式保存在 `app/src/main/locales/strings-zh-Hans-CN.xml.gz`，Gradle 构建时会自动解压，并作为 `values-b+zh+Hans+CN` 资源加入所有构建变体；
+GMS 专属资源直接位于 `app/src/gms/res/values-b+zh+Hans+CN/strings.xml`。
 
 此项目是原项目的社区中文本地化 fork。原项目及本 fork 的代码均遵循仓库中的 GPLv3 或更高版本许可，分发时请保留适用的版权与许可证声明。
