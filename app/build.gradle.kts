@@ -676,7 +676,6 @@ abstract class GenerateLocationDbTask : DefaultTask() {
     }
 }
 
-
 /**
  * Unpacks a gzip-compressed Android values resource into the generated resource directory.
  */
