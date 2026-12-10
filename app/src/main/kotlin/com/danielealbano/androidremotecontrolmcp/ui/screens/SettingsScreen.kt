@@ -14,6 +14,7 @@ import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.AccessSetti
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.CallsMonitorScreen
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.ChannelSettingsScreen
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.GeneralSettingsScreen
+import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.LanguageSettingsScreen
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.McpToolsSettingsScreen
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.NotificationFilterScreen
 import com.danielealbano.androidremotecontrolmcp.ui.screens.settings.OAuthClientsScreen
@@ -65,7 +66,7 @@ fun SettingsScreen(
         composable(SettingsRoute.Index.route) {
             SettingsIndexScreen(onNavigate = { navController.navigate(it) })
         }
-        composable(SettingsRoute.General.route) {
+        composable(SettingsRoute.Language.route) {\n            LanguageSettingsScreen(onBack = { navController.popBackStack() })\n        }\n        composable(SettingsRoute.General.route) {
             GeneralSettingsScreen(onBack = { navController.popBackStack() }, viewModel = viewModel)
         }
         composable(SettingsRoute.Access.route) {
