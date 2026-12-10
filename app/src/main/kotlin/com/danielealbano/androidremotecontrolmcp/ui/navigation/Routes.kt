@@ -15,7 +15,9 @@ sealed class SettingsRoute(
 ) {
     data object Index : SettingsRoute("settings/index")
 
-    data object Language : SettingsRoute("settings/language")\n\n    data object General : SettingsRoute("settings/general")
+    data object Language : SettingsRoute("settings/language")
+
+    data object General : SettingsRoute("settings/general")
 
     data object Access : SettingsRoute("settings/access")
 
