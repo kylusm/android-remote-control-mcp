@@ -109,7 +109,6 @@ class TunnelManagerTest {
                 coVerify { mockNgrokProvider.start(8080, config) }
             }
 
-
         @Test
         fun `start with OpenAI Secure Tunnel provider starts the local runtime`() =
             runTest {
