@@ -101,6 +101,7 @@ class OpenAiSecureTunnelProvider
                 val configFile = File(directory, CONFIG_FILE_NAME)
                 healthUrlFile.delete()
 
+                var launchedProcess: Process? = null
                 try {
                     configFile.writeText(
                         buildRuntimeConfig(tunnelId, localPort, healthUrlFile.absolutePath),
@@ -126,6 +127,7 @@ class OpenAiSecureTunnelProvider
                     }
 
                     val started = builder.start()
+                    launchedProcess = started
                     process = started
                     runtimeDirectory = directory
                     _status.value = TunnelStatus.Connecting
@@ -134,6 +136,11 @@ class OpenAiSecureTunnelProvider
                     Log.i(TAG, "OpenAI Secure MCP Tunnel runtime started")
                 } catch (e: Exception) {
                     process = null
+                    outputReaderJob?.cancel()
+                    outputReaderJob = null
+                    launchedProcess?.let { terminateProcess(it) }
+                    directory.deleteRecursively()
+                    runtimeDirectory = null
                     _status.value = TunnelStatus.Error("Could not start OpenAI tunnel-client: ${e.message ?: "unknown error"}")
                     Log.e(TAG, "Could not start OpenAI tunnel-client", e)
                 }
@@ -150,20 +157,7 @@ class OpenAiSecureTunnelProvider
                 outputReaderJob?.cancel()
                 outputReaderJob = null
 
-                if (active != null) {
-                    withContext(Dispatchers.IO) {
-                        try {
-                            active.destroy()
-                            if (!active.waitFor(PROCESS_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                                active.destroyForcibly()
-                                active.waitFor(PROCESS_FORCE_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                            }
-                        } catch (e: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                            active.destroyForcibly()
-                        }
-                    }
-                }
+                if (active != null) terminateProcess(active)
 
                 runtimeDirectory?.deleteRecursively()
                 runtimeDirectory = null
@@ -238,7 +232,31 @@ class OpenAiSecureTunnelProvider
         ) {
             if (process === active) {
                 process = null
+                outputReaderJob?.cancel()
+                outputReaderJob = null
                 _status.value = TunnelStatus.Error(message)
+                terminateProcess(active)
+                runtimeDirectory?.deleteRecursively()
+                runtimeDirectory = null
+            }
+        }
+
+        private suspend fun terminateProcess(active: Process) {
+            withContext(Dispatchers.IO) {
+                try {
+                    if (active.isAlive) {
+                        active.destroy()
+                        if (!active.waitFor(PROCESS_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                            active.destroyForcibly()
+                            active.waitFor(PROCESS_FORCE_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        }
+                    } else {
+                        active.waitFor()
+                    }
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    active.destroyForcibly()
+                }
             }
         }
 
