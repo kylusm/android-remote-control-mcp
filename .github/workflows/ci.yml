@@ -326,18 +326,11 @@ jobs:
     if: matrix.flavor == 'foss' || github.ref != 'refs/heads/feat/openai-secure-mcp-tunnel'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # One runner per flavour so gms and foss assemble in parallel instead of one job
-    # building all four APKs serially. fail-fast off: a foss break must not cancel gms.
+    # Keep the experimental OpenAI tunnel branch focused on FOSS. Other refs
+    # continue to build both flavours; the GMS debug APK remains available to E2E tests.
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - flavor: gms
-            label: GMS
-            cap: Gms
-          - flavor: foss
-            label: FOSS
-            cap: Foss
+      matrix: ${{ github.ref == 'refs/heads/feat/openai-secure-mcp-tunnel' && fromJSON('{"include":[{"flavor":"foss","label":"FOSS","cap":"Foss"}]}') || fromJSON('{"include":[{"flavor":"gms","label":"GMS","cap":"Gms"},{"flavor":"foss","label":"FOSS","cap":"Foss"}]}') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
