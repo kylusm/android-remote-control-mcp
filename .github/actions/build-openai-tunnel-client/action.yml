@@ -1,0 +1,32 @@
+name: Build OpenAI Secure MCP Tunnel client for Android
+description: Build the pinned OpenAI tunnel-client runtime for Android arm64 and x86_64.
+
+inputs:
+  ndk-version:
+    description: Android NDK version already installed by the caller.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Go 1.27.5
+      uses: actions/setup-go@v7
+      with:
+        go-version: '1.27.5'
+        cache: false
+
+    - name: Cache OpenAI tunnel-client Android binaries
+      id: cache-openai-tunnel-client
+      uses: actions/cache@v6
+      with:
+        path: |
+          app/src/main/jniLibs/arm64-v8a/libtunnel_client.so
+          app/src/main/jniLibs/x86_64/libtunnel_client.so
+        key: openai-tunnel-client-android-v0.0.22-${{ runner.os }}-go1.27.5-ndk${{ inputs.ndk-version }}-a6b1820911559da47f763c0b5e3651eb63702288
+
+    - name: Build OpenAI tunnel-client for Android
+      if: steps.cache-openai-tunnel-client.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ inputs.ndk-version }}
+      run: bash scripts/build_openai_tunnel_client_android.sh
