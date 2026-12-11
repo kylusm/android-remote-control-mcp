@@ -62,6 +62,7 @@ private val NGROK_AUTHTOKEN_KEY = stringPreferencesKey("ngrok_authtoken")
 private val NGROK_DOMAIN_KEY = stringPreferencesKey("ngrok_domain")
 private val CLOUDFLARE_TUNNEL_MODE_KEY = stringPreferencesKey("cloudflare_tunnel_mode")
 private val CLOUDFLARE_TUNNEL_TOKEN_KEY = stringPreferencesKey("cloudflare_tunnel_token")
+private val OPENAI_TUNNEL_ID_KEY = stringPreferencesKey("openai_tunnel_id")
 private val CLOUDFLARE_TUNNEL_EXTRA_ARGS_KEY = stringPreferencesKey("cloudflare_tunnel_extra_args")
 private val TUNNEL_PROVIDER_MIGRATED_KEY = booleanPreferencesKey("tunnel_provider_migrated")
 private val FILE_SIZE_LIMIT_KEY = intPreferencesKey("file_size_limit_mb")
@@ -137,6 +138,7 @@ private fun mapPreferencesToServerConfig(prefs: Preferences): ServerConfig {
             CloudflareTunnelMode.entries.firstOrNull { it.name == cloudflareTunnelModeName }
                 ?: CloudflareTunnelMode.FREE,
         cloudflareTunnelToken = prefs[CLOUDFLARE_TUNNEL_TOKEN_KEY] ?: "",
+        openAiTunnelId = prefs[OPENAI_TUNNEL_ID_KEY] ?: "",
         cloudflareTunnelExtraArgs = prefs[CLOUDFLARE_TUNNEL_EXTRA_ARGS_KEY] ?: "",
         arcTunnelBaseAddress = prefs[ARC_TUNNEL_BASE_ADDRESS_KEY] ?: ServerConfig.DEFAULT_ARC_TUNNEL_BASE_ADDRESS,
         arcTunnelCtCheckEnabled = prefs[ARC_TUNNEL_CT_CHECK_ENABLED_KEY] ?: true,
@@ -188,6 +190,7 @@ private fun tunnelSettingKeys(): List<Preferences.Key<*>> =
         CLOUDFLARE_TUNNEL_MODE_KEY,
         CLOUDFLARE_TUNNEL_TOKEN_KEY,
         CLOUDFLARE_TUNNEL_EXTRA_ARGS_KEY,
+        OPENAI_TUNNEL_ID_KEY,
     )
 
 /**
@@ -571,6 +574,11 @@ class SettingsRepositoryImpl
         override suspend fun updateCloudflareTunnelToken(token: String) =
             logScalarChange(CLOUDFLARE_TUNNEL_TOKEN_KEY, "cloudflare_tunnel_token", token, "") { _, _ ->
                 "Cloudflare tunnel token changed"
+            }
+
+        override suspend fun updateOpenAiTunnelId(tunnelId: String) =
+            logScalarChange(OPENAI_TUNNEL_ID_KEY, "openai_tunnel_id", tunnelId.trim(), "") { _, _ ->
+                "OpenAI Secure MCP Tunnel ID changed"
             }
 
         override suspend fun updateCloudflareTunnelExtraArgs(extraArgs: String) =
