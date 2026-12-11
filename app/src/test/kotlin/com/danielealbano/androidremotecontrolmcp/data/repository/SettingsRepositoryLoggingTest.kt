@@ -67,6 +67,7 @@ class SettingsRepositoryLoggingTest {
                 ShellSettingsImpl(dataStore, changeLogger, mockk(relaxed = true)),
                 ContactsSettingsImpl(dataStore),
                 StarPromptSettingsImpl(dataStore),
+                io.mockk.mockk<OpenAiTunnelSettings>(relaxed = true),
             )
     }
 

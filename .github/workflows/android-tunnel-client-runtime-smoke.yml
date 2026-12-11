@@ -85,44 +85,107 @@ jobs:
       - name: Build smoke-test APK
         run: ./gradlew -p prototype/android-smoke :app:assembleDebug
 
+      - name: Install Android emulator image
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "emulator" \
+            "platforms;android-35" \
+            "system-images;android-35;google_apis;x86_64"
+          echo "no" | avdmanager create avd \
+            --force \
+            --name tunnel-smoke-api35 \
+            --package "system-images;android-35;google_apis;x86_64" \
+            --device pixel_2
+
       - name: Install and execute bundled tunnel-client in Android 15 emulator
-        uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          emulator-boot-timeout: 900
-          disable-animations: true
-          script: |
-            set -euo pipefail
-            package_name=com.example.tunnelclientsmoke
-            apk=prototype/android-smoke/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          set -euo pipefail
+          package_name=com.example.tunnelclientsmoke
+          apk=prototype/android-smoke/app/build/outputs/apk/debug/app-debug.apk
+          emulator_log="$RUNNER_TEMP/android-emulator.log"
 
-            adb install -r "$apk"
-            adb logcat -c
-            adb shell am force-stop "$package_name" || true
-            adb shell am start -n "$package_name/.MainActivity"
+          emulator -avd tunnel-smoke-api35 \
+            -port 5554 \
+            -no-window \
+            -no-audio \
+            -no-boot-anim \
+            -no-snapshot \
+            -no-metrics \
+            -gpu swiftshader_indirect \
+            -accel off \
+            -cores 4 \
+            -memory 3072 >"$emulator_log" 2>&1 &
+          emulator_pid=$!
 
-            for attempt in $(seq 1 30); do
-              if adb logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E | grep -q "EXECUTION_OK"; then
-                adb logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-                echo "Android native executable smoke test passed."
-                exit 0
-              fi
-              if adb logcat -d -s TunnelClientSmoke:E | grep -q "EXECUTION_FAILED"; then
-                adb logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-                exit 1
-              fi
-              sleep 1
-            done
+          cleanup() {
+            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            wait "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
 
-            adb logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-            echo "Timed out waiting for tunnel-client execution result." >&2
+          adb start-server
+          booted=false
+          for attempt in $(seq 1 240); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              cat "$emulator_log"
+              echo "Android emulator exited before boot completed." >&2
+              exit 1
+            fi
+            boot_completed="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$boot_completed" = "1" ]; then
+              booted=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$booted" != true ]; then
+            cat "$emulator_log"
+            echo "Timed out waiting for Android emulator boot." >&2
             exit 1
+          fi
+
+          # Wait for system_server services to settle after the slow TCG boot.
+          services_ready=false
+          for attempt in $(seq 1 60); do
+            if adb -s emulator-5554 shell service check activity 2>&1 | grep -q "found"; then
+              services_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$services_ready" != true ]; then
+            adb -s emulator-5554 logcat -d -b crash || true
+            cat "$emulator_log"
+            echo "Android activity service did not become available." >&2
+            exit 1
+          fi
+
+          adb -s emulator-5554 install -r "$apk"
+          adb -s emulator-5554 logcat -c
+          adb -s emulator-5554 shell am force-stop "$package_name" || true
+          adb -s emulator-5554 shell am start -W -n "$package_name/.MainActivity"
+
+          for attempt in $(seq 1 60); do
+            if adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E | grep -q "EXECUTION_OK"; then
+              adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
+              echo "Android native executable smoke test passed."
+              exit 0
+            fi
+            if adb -s emulator-5554 logcat -d -s TunnelClientSmoke:E | grep -q "EXECUTION_FAILED"; then
+              adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
+              exit 1
+            fi
+            sleep 1
+          done
+
+          adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
+          echo "Timed out waiting for tunnel-client execution result." >&2
+          exit 1
 
       - name: Upload smoke-test APK and Go executables
         if: always()

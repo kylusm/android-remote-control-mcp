@@ -56,8 +56,7 @@ class OpenAiTunnelCredentialStore
         }
 
         @Synchronized
-        fun readRuntimeApiKey(): String? =
-            preferences.getString(KEY_CIPHERTEXT, null)?.let(::decryptEncodedCredential)
+        fun readRuntimeApiKey(): String? = preferences.getString(KEY_CIPHERTEXT, null)?.let(::decryptEncodedCredential)
 
         private fun decryptEncodedCredential(encoded: String): String? =
             try {

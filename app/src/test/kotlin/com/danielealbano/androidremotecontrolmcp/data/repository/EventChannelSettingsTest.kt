@@ -156,6 +156,7 @@ class EventChannelSettingsTest {
                 io.mockk.mockk<ShellSettings>(relaxed = true),
                 ContactsSettingsImpl(mockk(relaxed = true)),
                 StarPromptSettingsImpl(mockk(relaxed = true)),
+                io.mockk.mockk<OpenAiTunnelSettings>(relaxed = true),
             )
 
         @Test

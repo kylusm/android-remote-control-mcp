@@ -11,8 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -79,13 +79,25 @@ class OpenAiSecureTunnelProvider
             val directory = File(context.noBackupFilesDir, RUNTIME_DIRECTORY_NAME)
             val validationError =
                 when {
-                    tunnelId.isBlank() -> "Enter the OpenAI Secure MCP Tunnel ID in Tunnel settings"
-                    runtimeApiKey.isNullOrBlank() -> "Save an OpenAI Tunnel runtime API key in Tunnel settings"
-                    bearerToken == null && !config.oauthEnabled ->
+                    tunnelId.isBlank() -> {
+                        "Enter the OpenAI Secure MCP Tunnel ID in Tunnel settings"
+                    }
+
+                    runtimeApiKey.isNullOrBlank() -> {
+                        "Save an OpenAI Tunnel runtime API key in Tunnel settings"
+                    }
+
+                    bearerToken == null && !config.oauthEnabled -> {
                         "Enable MCP bearer-token or OAuth authentication before using this tunnel"
-                    !executable.isFile || !executable.canExecute() ->
+                    }
+
+                    !executable.isFile || !executable.canExecute() -> {
                         "OpenAI tunnel-client is not included for this device ABI. Reinstall a compatible build."
-                    else -> null
+                    }
+
+                    else -> {
+                        null
+                    }
                 }
 
             return when {
@@ -108,9 +120,7 @@ class OpenAiSecureTunnelProvider
             }
         }
 
-        private suspend fun launchRuntime(
-            runtime: RuntimeLaunch,
-        ) {
+        private suspend fun launchRuntime(runtime: RuntimeLaunch) {
             runtime.healthUrlFile.delete()
             var launchedProcess: Process? = null
             try {
@@ -264,9 +274,9 @@ class OpenAiSecureTunnelProvider
             var ready = false
             while (
                 currentCoroutineContext().isActive &&
-                    process === active &&
-                    System.nanoTime() < deadline &&
-                    !ready
+                process === active &&
+                System.nanoTime() < deadline &&
+                !ready
             ) {
                 if (!active.isAlive) {
                     val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
@@ -386,9 +396,13 @@ class OpenAiSecureTunnelProvider
         }
 
         private sealed interface StartPreparation {
-            data class Invalid(val message: String) : StartPreparation
+            data class Invalid(
+                val message: String,
+            ) : StartPreparation
 
-            data class Ready(val runtime: RuntimeLaunch) : StartPreparation
+            data class Ready(
+                val runtime: RuntimeLaunch,
+            ) : StartPreparation
         }
 
         private data class RuntimeLaunch(
