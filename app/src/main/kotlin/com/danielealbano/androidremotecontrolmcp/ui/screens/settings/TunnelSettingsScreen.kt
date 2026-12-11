@@ -470,11 +470,12 @@ private fun OpenAiSecureTunnelFields(
                 IconButton(onClick = { showRuntimeApiKey = !showRuntimeApiKey }) {
                     Icon(
                         imageVector = if (showRuntimeApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (showRuntimeApiKey) {
-                            stringResource(R.string.remote_access_ngrok_authtoken_hide)
-                        } else {
-                            stringResource(R.string.remote_access_ngrok_authtoken_show)
-                        },
+                        contentDescription =
+                            if (showRuntimeApiKey) {
+                                stringResource(R.string.remote_access_ngrok_authtoken_hide)
+                            } else {
+                                stringResource(R.string.remote_access_ngrok_authtoken_show)
+                            },
                     )
                 }
             },
@@ -482,13 +483,14 @@ private fun OpenAiSecureTunnelFields(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = stringResource(
-                if (runtimeApiKeyStored) {
-                    R.string.remote_access_openai_runtime_api_key_saved
-                } else {
-                    R.string.remote_access_openai_runtime_api_key_missing
-                },
-            ),
+            text =
+                stringResource(
+                    if (runtimeApiKeyStored) {
+                        R.string.remote_access_openai_runtime_api_key_saved
+                    } else {
+                        R.string.remote_access_openai_runtime_api_key_missing
+                    },
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = if (runtimeApiKeyStored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
