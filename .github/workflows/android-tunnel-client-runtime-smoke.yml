@@ -98,6 +98,7 @@ jobs:
             --name tunnel-smoke-api35 \
             --package "system-images;android-35;google_apis;x86_64" \
             --device pixel_2
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
 
       - name: Install and execute bundled tunnel-client in Android 15 emulator
         env:
@@ -108,7 +109,7 @@ jobs:
           apk=prototype/android-smoke/app/build/outputs/apk/debug/app-debug.apk
           emulator_log="$RUNNER_TEMP/android-emulator.log"
 
-          emulator -avd tunnel-smoke-api35 \
+          "$ANDROID_HOME/emulator/emulator" -avd tunnel-smoke-api35 \
             -port 5554 \
             -no-window \
             -no-audio \
