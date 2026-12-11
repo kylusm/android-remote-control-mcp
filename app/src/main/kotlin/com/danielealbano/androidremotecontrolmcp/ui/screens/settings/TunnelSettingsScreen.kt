@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -87,6 +89,9 @@ fun TunnelSettingsScreen(
     val ngrokDomainInput by viewModel.ngrokDomainInput.collectAsStateWithLifecycle()
     val cloudflareTokenInput by viewModel.cloudflareTokenInput.collectAsStateWithLifecycle()
     val cloudflareExtraArgsInput by viewModel.cloudflareExtraArgsInput.collectAsStateWithLifecycle()
+    val openAiTunnelIdInput by viewModel.openAiTunnelIdInput.collectAsStateWithLifecycle()
+    val openAiRuntimeApiKeyStored by viewModel.openAiRuntimeApiKeyStored.collectAsStateWithLifecycle()
+    val openAiCredentialError by viewModel.openAiCredentialError.collectAsStateWithLifecycle()
     val tunnelLocalPortInput by viewModel.tunnelLocalPortInput.collectAsStateWithLifecycle()
     val tunnelLocalPortError by viewModel.tunnelLocalPortError.collectAsStateWithLifecycle()
     val listenerCheck by viewModel.listenerCheck.collectAsStateWithLifecycle()
@@ -95,6 +100,7 @@ fun TunnelSettingsScreen(
         serverStatus !is ServerStatus.Running &&
             serverStatus !is ServerStatus.Starting
     val arcSelected = serverConfig.tunnelProvider == TunnelProviderType.ARC_TUNNEL
+    val openAiSelected = serverConfig.tunnelProvider == TunnelProviderType.OPENAI_SECURE
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -257,7 +263,23 @@ fun TunnelSettingsScreen(
                 }
             }
 
-            // Cloudflare and ngrok forward to http://localhost:<tunnel local port>
+            // OpenAI Secure MCP Tunnel client connects to the same local MCP Streamable HTTP listener.
+            AnimatedVisibility(visible = openAiSelected) {
+                Column {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OpenAiSecureTunnelFields(
+                        tunnelId = openAiTunnelIdInput,
+                        runtimeApiKeyStored = openAiRuntimeApiKeyStored,
+                        credentialError = openAiCredentialError,
+                        enabled = isEnabled,
+                        onTunnelIdChange = viewModel::updateOpenAiTunnelId,
+                        onSaveRuntimeApiKey = viewModel::saveOpenAiRuntimeApiKey,
+                        onClearRuntimeApiKey = viewModel::clearOpenAiRuntimeApiKey,
+                    )
+                }
+            }
+
+            // Cloudflare, ngrok, and OpenAI tunnel-client use http://localhost:<tunnel local port>
             AnimatedVisibility(visible = !arcSelected) {
                 Column {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -298,7 +320,10 @@ fun TunnelSettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            TunnelStatusIndicator(status = tunnelStatus)
+            TunnelStatusIndicator(
+                status = tunnelStatus,
+                openAiTunnelId = serverConfig.openAiTunnelId.takeIf { openAiSelected },
+            )
         }
     }
 }
@@ -321,6 +346,7 @@ private fun providerTitle(provider: TunnelProviderType): String =
         TunnelProviderType.ARC_TUNNEL -> stringResource(R.string.remote_access_provider_arc_tunnel)
         TunnelProviderType.CLOUDFLARE -> stringResource(R.string.remote_access_provider_cloudflare)
         TunnelProviderType.NGROK -> stringResource(R.string.remote_access_provider_ngrok)
+        TunnelProviderType.OPENAI_SECURE -> stringResource(R.string.remote_access_provider_openai_secure_tunnel)
     }
 
 @Composable
@@ -329,6 +355,7 @@ private fun providerDescription(provider: TunnelProviderType): String =
         TunnelProviderType.ARC_TUNNEL -> stringResource(R.string.remote_access_provider_arc_tunnel_desc)
         TunnelProviderType.CLOUDFLARE -> stringResource(R.string.remote_access_provider_cloudflare_desc)
         TunnelProviderType.NGROK -> stringResource(R.string.remote_access_provider_ngrok_desc)
+        TunnelProviderType.OPENAI_SECURE -> stringResource(R.string.remote_access_provider_openai_secure_tunnel_desc)
     }
 
 @Composable
@@ -398,6 +425,105 @@ private fun NgrokConfigFields(
             },
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun OpenAiSecureTunnelFields(
+    tunnelId: String,
+    runtimeApiKeyStored: Boolean,
+    credentialError: String?,
+    enabled: Boolean,
+    onTunnelIdChange: (String) -> Unit,
+    onSaveRuntimeApiKey: (String) -> Unit,
+    onClearRuntimeApiKey: () -> Unit,
+) {
+    var runtimeApiKey by remember { mutableStateOf("") }
+    var showRuntimeApiKey by remember { mutableStateOf(false) }
+
+    Column {
+        Text(
+            text = stringResource(R.string.remote_access_openai_secure_tunnel_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = tunnelId,
+            onValueChange = onTunnelIdChange,
+            label = { Text(stringResource(R.string.remote_access_openai_tunnel_id_label)) },
+            placeholder = { Text(stringResource(R.string.remote_access_openai_tunnel_id_hint)) },
+            singleLine = true,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = runtimeApiKey,
+            onValueChange = { runtimeApiKey = it },
+            label = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_label)) },
+            placeholder = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_hint)) },
+            singleLine = true,
+            enabled = enabled,
+            visualTransformation = if (showRuntimeApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showRuntimeApiKey = !showRuntimeApiKey }) {
+                    Icon(
+                        imageVector = if (showRuntimeApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (showRuntimeApiKey) {
+                            stringResource(R.string.remote_access_ngrok_authtoken_hide)
+                        } else {
+                            stringResource(R.string.remote_access_ngrok_authtoken_show)
+                        },
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(
+                if (runtimeApiKeyStored) {
+                    R.string.remote_access_openai_runtime_api_key_saved
+                } else {
+                    R.string.remote_access_openai_runtime_api_key_missing
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (runtimeApiKeyStored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (credentialError != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = credentialError,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = {
+                    onSaveRuntimeApiKey(runtimeApiKey)
+                    runtimeApiKey = ""
+                    showRuntimeApiKey = false
+                },
+                enabled = enabled && runtimeApiKey.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.remote_access_openai_runtime_api_key_save))
+            }
+            if (runtimeApiKeyStored) {
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        onClearRuntimeApiKey()
+                        runtimeApiKey = ""
+                    },
+                    enabled = enabled,
+                ) {
+                    Text(stringResource(R.string.remote_access_openai_runtime_api_key_clear))
+                }
+            }
+        }
     }
 }
 
@@ -578,6 +704,7 @@ private fun CloudflareExtraArgsField(
 @Composable
 private fun TunnelStatusIndicator(
     status: TunnelStatus,
+    openAiTunnelId: String?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -607,11 +734,20 @@ private fun TunnelStatusIndicator(
             }
 
             is TunnelStatus.Connected -> {
-                Text(
-                    text = stringResource(R.string.remote_access_status_connected),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.remote_access_status_connected),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (status.providerType == TunnelProviderType.OPENAI_SECURE && !openAiTunnelId.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.remote_access_status_openai_tunnel_id, openAiTunnelId),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             is TunnelStatus.Error -> {
