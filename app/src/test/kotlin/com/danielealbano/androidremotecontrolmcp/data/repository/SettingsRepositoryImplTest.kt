@@ -117,6 +117,7 @@ class SettingsRepositoryImplTest {
                 assertEquals(TunnelProviderType.ARC_TUNNEL, config.tunnelProvider)
                 assertEquals("", config.ngrokAuthtoken)
                 assertEquals("", config.ngrokDomain)
+                assertEquals("", config.openAiTunnelId)
                 assertEquals("", config.deviceSlug)
                 assertTrue(config.arcTunnelStatusCheckEnabled)
             }
@@ -879,6 +880,15 @@ class SettingsRepositoryImplTest {
             }
 
         @Test
+        fun `updates tunnel provider to OpenAI Secure Tunnel`() =
+            testScope.runTest {
+                repository.updateTunnelProvider(TunnelProviderType.OPENAI_SECURE)
+                val config = repository.getServerConfig()
+
+                assertEquals(TunnelProviderType.OPENAI_SECURE, config.tunnelProvider)
+            }
+
+        @Test
         fun `updates tunnel provider to CLOUDFLARE`() =
             testScope.runTest {
                 repository.updateTunnelProvider(TunnelProviderType.NGROK)
@@ -985,6 +995,21 @@ class SettingsRepositoryImplTest {
                 val config = repository.getServerConfig()
 
                 assertEquals("cf-token-xyz789", config.cloudflareTunnelToken)
+            }
+    }
+
+    @Nested
+    @DisplayName("updateOpenAiTunnelId")
+    inner class UpdateOpenAiTunnelId {
+        @Test
+        fun `updates and persists OpenAI Tunnel ID`() =
+            testScope.runTest {
+                repository.updateOpenAiTunnelId(" tunnel_0123456789abcdef0123456789abcdef ")
+                val firstRead = repository.getServerConfig()
+                val secondRead = repository.getServerConfig()
+
+                assertEquals("tunnel_0123456789abcdef0123456789abcdef", firstRead.openAiTunnelId)
+                assertEquals(firstRead.openAiTunnelId, secondRead.openAiTunnelId)
             }
     }
 
