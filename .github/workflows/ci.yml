@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/openai-secure-mcp-tunnel]
   pull_request:
     branches: [main]
 
