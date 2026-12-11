@@ -329,8 +329,8 @@ fun TunnelSettingsScreen(
 }
 
 /**
- * Where Cloudflare and ngrok forward, also the service URL to enter in the Cloudflare dashboard for a token-mode
- * tunnel. Digits as ASCII whatever the locale: it is a URL to type.
+ * The local address used by Cloudflare, ngrok and OpenAI tunnel-client; it is also the service URL for a token-mode
+ * Cloudflare tunnel. Digits as ASCII whatever the locale: it is a URL to type.
  */
 internal fun tunnelForwardUrl(config: ServerConfig): String = "http://localhost:${config.tunnelLocalPort}"
 
