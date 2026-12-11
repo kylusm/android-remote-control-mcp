@@ -288,9 +288,15 @@ class OpenAiSecureTunnelProvider
                 Authorization: env:$ENV_MCP_RUNTIME_AUTHORIZATION
             """.trimIndent() + "\n"
 
-        private fun yamlQuote(value: String): String =
-            "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
-
+        private fun yamlQuote(value: String): String {
+            val escaped =
+                value
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\n", "\\n")
+                    .replace("\r", "\\r")
+            return "\"$escaped\""
+        }
 
         private companion object {
             const val TAG = "MCP:OpenAISecureTunnel"
