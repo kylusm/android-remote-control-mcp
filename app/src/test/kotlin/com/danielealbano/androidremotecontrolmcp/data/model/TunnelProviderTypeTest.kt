@@ -27,6 +27,11 @@ class TunnelProviderTypeTest {
     }
 
     @Test
+    fun `fromAdbValue resolves OpenAI Secure Tunnel`() {
+        assertEquals(TunnelProviderType.OPENAI_SECURE, TunnelProviderType.fromAdbValue("OPENAI_SECURE"))
+    }
+
+    @Test
     fun `fromAdbValue rejects enum name ARC_TUNNEL and unknown values`() {
         assertNull(TunnelProviderType.fromAdbValue("ARC_TUNNEL"))
         assertNull(TunnelProviderType.fromAdbValue("x"))
