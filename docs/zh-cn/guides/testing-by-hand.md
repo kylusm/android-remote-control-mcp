@@ -10,7 +10,7 @@
 adb forward tcp:8080 tcp:8080
 ```
 
-安装 ADB 的方法见[通过电脑和 ADB 安装](../getting-started/install.md#from-a-computer-and-adb)。
+安装 ADB 的方法见[通过电脑和 ADB 安装](../getting-started/install.md)。
 
 ## MCP Inspector
 
