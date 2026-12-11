@@ -62,8 +62,8 @@ class HttpsMaterial(
  * @param serverLog Disk-backed server log sink (auth-failure and, via collaborators, OAuth events).
  * @param inFlightToolCalls The running tool calls `notifications/cancelled` cancels; MUST be the instance the tools
  *   are registered with.
- * @param localhostTunnelPort The port of the plain HTTP listener on 127.0.0.1 a Cloudflare or ngrok tunnel forwards
- *   to, serving the same application as the main listener; null when none is needed
+ * @param localhostTunnelPort The port of the plain HTTP listener on 127.0.0.1 that Cloudflare, ngrok or OpenAI tunnel-client connects to,
+ *   serving the same application as the main listener; null when none is needed
  *   (see [McpListenerRules.tunnelListenerPort]).
  */
 class McpServer(
