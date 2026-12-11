@@ -166,7 +166,37 @@ jobs:
             exit 1
           fi
 
-          adb -s emulator-5554 install -r "$apk"
+          # sys.boot_completed and ActivityManager can become ready before PackageManager.
+          # Wait for the package binder and a successful package-manager command before installing.
+          package_manager_ready=false
+          for attempt in $(seq 1 120); do
+            if adb -s emulator-5554 shell service check package 2>&1 | grep -q "found" && \
+              adb -s emulator-5554 shell cmd package list packages >/dev/null 2>&1; then
+              package_manager_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$package_manager_ready" != true ]; then
+            adb -s emulator-5554 logcat -d -b crash || true
+            adb -s emulator-5554 shell service list | grep -i package || true
+            cat "$emulator_log"
+            echo "Android package manager did not become available." >&2
+            exit 1
+          fi
+
+          install_succeeded=false
+          for attempt in 1 2 3; do
+            if adb -s emulator-5554 install -r "$apk"; then
+              install_succeeded=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$install_succeeded" != true ]; then
+            adb -s emulator-5554 logcat -d -b crash || true
+            exit 1
+          fi
           adb -s emulator-5554 logcat -c
           adb -s emulator-5554 shell am force-stop "$package_name" || true
           adb -s emulator-5554 shell am start -W -n "$package_name/.MainActivity"

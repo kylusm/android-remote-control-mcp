@@ -31,6 +31,7 @@ import javax.inject.Inject
  * The MCP server remains on the app's loopback listener. The runtime API key and the app's local bearer token
  * are passed only through the process environment; the generated YAML contains env: references, never secrets.
  */
+@Suppress("TooManyFunctions")
 class OpenAiSecureTunnelProvider
     @Inject
     constructor(
@@ -266,9 +267,9 @@ class OpenAiSecureTunnelProvider
                 Thread.currentThread().interrupt()
                 failIfCurrent(active, "OpenAI tunnel-client monitor was interrupted")
             } catch (e: IllegalArgumentException) {
-                failIfCurrent(active, "OpenAI tunnel-client runtime configuration error")
+                failIfCurrent(active, "OpenAI tunnel-client runtime configuration error", e)
             } catch (e: SecurityException) {
-                failIfCurrent(active, "OpenAI tunnel-client runtime permission error")
+                failIfCurrent(active, "OpenAI tunnel-client runtime permission error", e)
             }
         }
 
@@ -278,12 +279,9 @@ class OpenAiSecureTunnelProvider
         ): Boolean {
             val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
             var ready = false
-            while (
-                currentCoroutineContext().isActive &&
-                process === active &&
-                System.nanoTime() < deadline &&
-                !ready
-            ) {
+            while (!ready && System.nanoTime() < deadline) {
+                if (!currentCoroutineContext().isActive || process !== active) break
+
                 if (!active.isAlive) {
                     val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
                     failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
@@ -300,9 +298,11 @@ class OpenAiSecureTunnelProvider
         private suspend fun failIfCurrent(
             active: Process,
             message: String,
+            cause: Throwable? = null,
         ) {
             mutex.withLock {
                 if (process === active) {
+                    cause?.let { Log.w(TAG, "OpenAI tunnel-client monitor failed", it) }
                     process = null
                     outputReaderJob?.cancel()
                     outputReaderJob = null

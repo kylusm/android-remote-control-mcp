@@ -304,7 +304,7 @@ private fun logPrivacyModeDiff(
  *
  * @property dataStore The Preferences DataStore instance provided by Hilt.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class SettingsRepositoryImpl
     @Inject
     constructor(

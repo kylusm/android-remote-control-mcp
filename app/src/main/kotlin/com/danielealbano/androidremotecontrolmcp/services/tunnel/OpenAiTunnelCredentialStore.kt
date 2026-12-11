@@ -34,6 +34,7 @@ class OpenAiTunnelCredentialStore
         private val preferences =
             context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
+        @Suppress("ThrowsCount")
         @Synchronized
         fun saveRuntimeApiKey(apiKey: String) {
             if (apiKey.isBlank()) {
@@ -58,6 +59,9 @@ class OpenAiTunnelCredentialStore
         @Synchronized
         fun readRuntimeApiKey(): String? = preferences.getString(KEY_CIPHERTEXT, null)?.let(::decryptEncodedCredential)
 
+        // Invalid Base64, lost Keystore keys, and authentication-tag failures intentionally clear the
+        // unusable ciphertext and return null; the UI then asks the user to save the key again.
+        @Suppress("SwallowedException")
         private fun decryptEncodedCredential(encoded: String): String? =
             try {
                 val combined = Base64.decode(encoded, Base64.NO_WRAP)
