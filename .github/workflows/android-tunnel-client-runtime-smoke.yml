@@ -34,35 +34,45 @@ jobs:
           ref: v0.0.22
           path: tunnel-client
 
-      - name: Set up Go from upstream go.mod
+      - name: Set up Go from upstream toolchain version
         uses: actions/setup-go@v6
         with:
-          go-version-file: tunnel-client/go.mod
+          go-version: '1.27.5'
           cache: true
           cache-dependency-path: tunnel-client/go.sum
-
-      - name: Build Android arm64 and x86_64 executables
-        working-directory: tunnel-client
-        env:
-          CGO_ENABLED: '0'
-        run: |
-          set -euo pipefail
-          mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a
-          mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/x86_64
-
-          GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" \
-            -o ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so ./cmd/client
-          GOOS=android GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-            -o ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so ./cmd/client
-
-          file ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so
-          file ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: temurin
+
+      - name: Install pinned Android NDK
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;30.0.16248370"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Build Android arm64 and x86_64 executables
+        working-directory: tunnel-client
+        env:
+          GOOS: android
+        run: |
+          set -euo pipefail
+          mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a
+          mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/x86_64
+
+          CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags="-s -w" \
+            -o ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so ./cmd/client
+
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CGO_ENABLED=1 GOARCH=amd64 \
+            CC="$NDK_BIN/x86_64-linux-android33-clang" \
+            go build -trimpath -ldflags="-s -w" \
+            -o ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so ./cmd/client
+
+          file ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so
+          file ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
