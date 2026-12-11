@@ -33,6 +33,7 @@ class TunnelManager
         private val cloudflareTunnelProviderFactory: Provider<CloudflareTunnelProvider>,
         private val ngrokTunnelProviderFactory: Provider<NgrokTunnelProvider>,
         private val arcTunnelProviderFactory: Provider<ArcTunnelProvider>,
+        private val openAiSecureTunnelProviderFactory: Provider<OpenAiSecureTunnelProvider>,
         private val serverLogRepository: ServerLogRepository,
     ) {
         private val _tunnelStatus = MutableStateFlow<TunnelStatus>(TunnelStatus.Disconnected)
@@ -59,6 +60,7 @@ class TunnelManager
                         TunnelProviderType.ARC_TUNNEL -> arcTunnelProviderFactory.get().also { it.bind(listenerHost) }
                         TunnelProviderType.CLOUDFLARE -> cloudflareTunnelProviderFactory.get()
                         TunnelProviderType.NGROK -> ngrokTunnelProviderFactory.get()
+                        TunnelProviderType.OPENAI_SECURE -> openAiSecureTunnelProviderFactory.get()
                     }
 
                 statusRelayJob =
