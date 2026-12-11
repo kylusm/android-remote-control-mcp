@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_access_provider_openai_secure_tunnel">OpenAI Secure MCP Tunnel</string>
+    <string name="remote_access_provider_openai_secure_tunnel_desc">由 OpenAI 托管的隧道，需要 Tunnel ID 和运行时 API 密钥</string>
+    <string name="remote_access_openai_secure_tunnel_note">手机上的 MCP 服务只监听本机回环地址，并由 tunnel-client 主动连接 OpenAI。MCP 请求、工具参数和响应会经过 OpenAI 的隧道服务。</string>
+    <string name="remote_access_openai_tunnel_id_label">Tunnel ID</string>
+    <string name="remote_access_openai_tunnel_id_hint">tunnel_…</string>
+    <string name="remote_access_openai_runtime_api_key_label">Tunnel 运行时 API 密钥</string>
+    <string name="remote_access_openai_runtime_api_key_hint">粘贴 runtime API key</string>
+    <string name="remote_access_openai_runtime_api_key_save">保存密钥</string>
+    <string name="remote_access_openai_runtime_api_key_saved">运行时密钥已使用 Android Keystore 安全保存</string>
+    <string name="remote_access_openai_runtime_api_key_missing">尚未保存运行时 API 密钥</string>
+    <string name="remote_access_openai_runtime_api_key_clear">清除已保存的密钥</string>
+    <string name="remote_access_status_openai_tunnel_id">Tunnel ID：%1$s</string>
+</resources>
