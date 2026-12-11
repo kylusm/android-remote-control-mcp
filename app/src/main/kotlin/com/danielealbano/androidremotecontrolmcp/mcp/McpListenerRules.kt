@@ -19,7 +19,7 @@ data class ListenerSettingsCheck(
 
 /**
  * The rules of the server's listeners. The main listener always runs, on the binding address and port of the
- * settings, serving HTTP or HTTPS. A Cloudflare or ngrok tunnel forwards to `http://localhost:<tunnel local port>`:
+ * settings, serving HTTP or HTTPS. Cloudflare, ngrok and OpenAI tunnel-client connect to `http://localhost:<tunnel local port>`:
  * the main listener serves it when it already holds 127.0.0.1 on that port with plain HTTP, otherwise a plain HTTP
  * listener of its own on 127.0.0.1 does, serving the same application. The free E2E tunnel has its own listener.
  */
@@ -28,7 +28,7 @@ interface McpListenerRules {
     fun check(config: ServerConfig): ListenerSettingsCheck
 
     /**
-     * The port of the plain HTTP loopback listener the Cloudflare or ngrok tunnel of [config] needs, or null when no
+     * The port of the plain HTTP loopback listener the Cloudflare, ngrok or OpenAI tunnel of [config] needs, or null when no
      * such tunnel runs or the main listener serves it. Meant for a [config] that [check] accepts.
      */
     fun tunnelListenerPort(config: ServerConfig): Int?
