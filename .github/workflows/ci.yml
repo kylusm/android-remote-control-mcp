@@ -235,6 +235,11 @@ jobs:
           JAVA_11_HOME: ${{ env.JAVA_HOME }}
           JAVA_17_HOME: ${{ env.JAVA_HOME }}
 
+      - name: Build OpenAI Secure MCP Tunnel client for Android
+        uses: ./.github/actions/build-openai-tunnel-client
+        with:
+          ndk-version: ${{ steps.cloudflared-inputs.outputs.ndk }}
+
       - name: Set up Python (geolocation DB generator)
         uses: actions/setup-python@v7
         with:
@@ -401,6 +406,11 @@ jobs:
         env:
           JAVA_11_HOME: ${{ env.JAVA_HOME }}
           JAVA_17_HOME: ${{ env.JAVA_HOME }}
+
+      - name: Build OpenAI Secure MCP Tunnel client for Android
+        uses: ./.github/actions/build-openai-tunnel-client
+        with:
+          ndk-version: ${{ steps.cloudflared-inputs.outputs.ndk }}
 
       - name: Set up Python (geolocation DB generator)
         uses: actions/setup-python@v7
