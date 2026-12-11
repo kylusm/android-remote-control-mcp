@@ -11,7 +11,8 @@ package com.danielealbano.androidremotecontrolmcp.data.model
  * @property bindingAddress The network binding address.
  * @property specificBindAddress The IP address literal the server binds to when [bindingAddress] is
  *   [BindingAddress.SPECIFIC], saved as typed (validated before the server starts).
- * @property tunnelLocalPort The loopback port Cloudflare, ngrok and OpenAI tunnel-client connect to (`http://localhost:<port>`): the main
+ * @property tunnelLocalPort The loopback port Cloudflare, ngrok and OpenAI tunnel-client connect to
+ *   (`http://localhost:<port>`): the main
  *   listener's when it already serves plain HTTP there, otherwise a plain HTTP listener of its own on 127.0.0.1.
  * @property bearerToken The bearer token for MCP request authentication.
  * @property autoStartOnBoot Whether to start the MCP server on device boot.
