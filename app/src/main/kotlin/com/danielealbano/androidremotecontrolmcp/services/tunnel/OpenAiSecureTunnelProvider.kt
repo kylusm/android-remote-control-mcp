@@ -74,14 +74,15 @@ class OpenAiSecureTunnelProvider
         ): StartPreparation {
             val tunnelId = config.openAiTunnelId.trim()
             val runtimeApiKey = credentialStore.readRuntimeApiKey()
+            val bearerToken = config.bearerToken.takeIf { config.bearerTokenEnabled && it.isNotBlank() }
             val executable = File(context.applicationInfo.nativeLibraryDir, EXECUTABLE_NAME)
             val directory = File(context.noBackupFilesDir, RUNTIME_DIRECTORY_NAME)
             val validationError =
                 when {
                     tunnelId.isBlank() -> "Enter the OpenAI Secure MCP Tunnel ID in Tunnel settings"
                     runtimeApiKey.isNullOrBlank() -> "Save an OpenAI Tunnel runtime API key in Tunnel settings"
-                    !config.bearerTokenEnabled || config.bearerToken.isBlank() ->
-                        "Enable MCP bearer-token authentication before using the OpenAI Secure MCP Tunnel"
+                    bearerToken == null && !config.oauthEnabled ->
+                        "Enable MCP bearer-token or OAuth authentication before using this tunnel"
                     !executable.isFile || !executable.canExecute() ->
                         "OpenAI tunnel-client is not included for this device ABI. Reinstall a compatible build."
                     else -> null
@@ -96,7 +97,7 @@ class OpenAiSecureTunnelProvider
                         RuntimeLaunch(
                             tunnelId = tunnelId,
                             runtimeApiKey = requireNotNull(runtimeApiKey),
-                            bearerToken = config.bearerToken,
+                            bearerToken = bearerToken,
                             localPort = localPort,
                             executable = executable,
                             directory = directory,
@@ -124,7 +125,9 @@ class OpenAiSecureTunnelProvider
                     ).directory(runtime.directory).redirectErrorStream(true)
                 builder.environment().apply {
                     put(ENV_CONTROL_PLANE_API_KEY, runtime.runtimeApiKey)
-                    put(ENV_MCP_RUNTIME_AUTHORIZATION, "Bearer $bearerToken")
+                    runtime.bearerToken?.let {
+                        put(ENV_MCP_RUNTIME_AUTHORIZATION, "Bearer $it")
+                    }
                 }
 
                 val started = builder.start()
@@ -152,6 +155,7 @@ class OpenAiSecureTunnelProvider
                     runtime.tunnelId,
                     runtime.localPort,
                     runtime.healthUrlFile.absolutePath,
+                    runtime.bearerToken != null,
                 ),
                 Charsets.UTF_8,
             )
@@ -342,27 +346,35 @@ class OpenAiSecureTunnelProvider
             tunnelId: String,
             localPort: Int,
             healthUrlPath: String,
-        ): String =
-            """
-            config_version: 1
-            control_plane:
-              tunnel_id: ${yamlQuote(tunnelId)}
-              api_key: env:$ENV_CONTROL_PLANE_API_KEY
-            health:
-              listen_addr: "127.0.0.1:0"
-              url_file: ${yamlQuote(healthUrlPath)}
-            admin_ui:
-              enabled: false
-            log:
-              level: warn
-              format: json
-            mcp:
-              server_urls:
-                - channel: main
-                  url: ${yamlQuote("http://127.0.0.1:$localPort/mcp")}
-              extra_headers:
-                Authorization: env:$ENV_MCP_RUNTIME_AUTHORIZATION
-            """.trimIndent() + "\n"
+            includeBearerHeader: Boolean,
+        ): String {
+            val baseConfig =
+                """
+                config_version: 1
+                control_plane:
+                  tunnel_id: ${yamlQuote(tunnelId)}
+                  api_key: env:$ENV_CONTROL_PLANE_API_KEY
+                health:
+                  listen_addr: "127.0.0.1:0"
+                  url_file: ${yamlQuote(healthUrlPath)}
+                admin_ui:
+                  enabled: false
+                log:
+                  level: warn
+                  format: json
+                mcp:
+                  server_urls:
+                    - channel: main
+                      url: ${yamlQuote("http://127.0.0.1:$localPort/mcp")}
+                """.trimIndent()
+            val bearerHeader =
+                if (includeBearerHeader) {
+                    "  extra_headers:\\n    Authorization: env:$ENV_MCP_RUNTIME_AUTHORIZATION"
+                } else {
+                    ""
+                }
+            return "$baseConfig\\n$bearerHeader\\n"
+        }
 
         private fun yamlQuote(value: String): String {
             val escaped =
@@ -383,7 +395,7 @@ class OpenAiSecureTunnelProvider
         private data class RuntimeLaunch(
             val tunnelId: String,
             val runtimeApiKey: String,
-            val bearerToken: String,
+            val bearerToken: String?,
             val localPort: Int,
             val executable: File,
             val directory: File,
