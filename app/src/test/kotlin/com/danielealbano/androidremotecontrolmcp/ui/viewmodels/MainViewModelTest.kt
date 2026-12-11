@@ -653,6 +653,7 @@ class MainViewModelTest {
                     testDispatcher,
                     approvalCoordinator,
                     listenerRules,
+                    openAiTunnelCredentialStore,
                 )
             advanceUntilIdle()
 
@@ -708,6 +709,7 @@ class MainViewModelTest {
                     testDispatcher,
                     approvalCoordinator,
                     listenerRules,
+                    openAiTunnelCredentialStore,
                 )
             advanceUntilIdle()
 
@@ -1272,6 +1274,7 @@ class MainViewModelTest {
                     testDispatcher,
                     approvalCoordinator,
                     listenerRules,
+                    openAiTunnelCredentialStore,
                 )
             advanceUntilIdle()
 
