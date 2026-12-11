@@ -45,6 +45,12 @@ class TunnelManagerTest {
         }
 
     private val mockArcProvider = mockk<ArcTunnelProvider>(relaxed = true)
+    private val mockOpenAiSecureProvider = mockk<OpenAiSecureTunnelProvider>(relaxed = true)
+
+    private val openAiSecureFactory =
+        mockk<Provider<OpenAiSecureTunnelProvider>> {
+            every { get() } returns mockOpenAiSecureProvider
+        }
 
     private val arcFactory =
         mockk<Provider<ArcTunnelProvider>> {
@@ -60,6 +66,7 @@ class TunnelManagerTest {
             cloudflareTunnelProviderFactory = cloudflareFactory,
             ngrokTunnelProviderFactory = ngrokFactory,
             arcTunnelProviderFactory = arcFactory,
+            openAiSecureTunnelProviderFactory = openAiSecureFactory,
             serverLogRepository = serverLog,
         )
 
@@ -102,6 +109,29 @@ class TunnelManagerTest {
                 coVerify { mockNgrokProvider.start(8080, config) }
             }
 
+
+        @Test
+        fun `start with OpenAI Secure Tunnel provider starts the local runtime`() =
+            runTest {
+                val config =
+                    ServerConfig(
+                        tunnelEnabled = true,
+                        tunnelProvider = TunnelProviderType.OPENAI_SECURE,
+                        tunnelLocalPort = 61080,
+                        openAiTunnelId = "tunnel_0123456789abcdef0123456789abcdef",
+                    )
+                every { mockOpenAiSecureProvider.status } returns MutableStateFlow(TunnelStatus.Connecting)
+                coEvery { mockOpenAiSecureProvider.start(61080, config) } just Runs
+
+                val manager = createManager()
+                manager.start(config, listenerHost)
+
+                coVerify { mockOpenAiSecureProvider.start(61080, config) }
+                coVerify(exactly = 0) { mockCloudflareProvider.start(any(), any()) }
+                coVerify(exactly = 0) { mockNgrokProvider.start(any(), any()) }
+                coVerify(exactly = 0) { mockArcProvider.start(any(), any()) }
+            }
+
         @Test
         fun `start with tunnel disabled is no-op`() =
             runTest {
@@ -112,6 +142,7 @@ class TunnelManagerTest {
 
                 coVerify(exactly = 0) { mockCloudflareProvider.start(any(), any()) }
                 coVerify(exactly = 0) { mockNgrokProvider.start(any(), any()) }
+                coVerify(exactly = 0) { mockOpenAiSecureProvider.start(any(), any()) }
             }
 
         @Test
