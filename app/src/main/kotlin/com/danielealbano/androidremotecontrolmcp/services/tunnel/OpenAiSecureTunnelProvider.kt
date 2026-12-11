@@ -289,7 +289,8 @@ class OpenAiSecureTunnelProvider
             """.trimIndent() + "\n"
 
         private fun yamlQuote(value: String): String =
-            """ + value.replace("\\", "\\\\").replace(""", "\\"").replace("\n", "\\n") + """
+            "\\\"" + value.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\\"").replace("\\n", "\\\\n").replace("\\r", "\\\\r") + "\\\""
+
 
         private companion object {
             const val TAG = "MCP:OpenAISecureTunnel"
