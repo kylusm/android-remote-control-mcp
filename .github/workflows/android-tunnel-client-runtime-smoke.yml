@@ -47,6 +47,11 @@ jobs:
           java-version: '17'
           distribution: temurin
 
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
       - name: Install pinned Android NDK
         run: |
           set -euo pipefail
