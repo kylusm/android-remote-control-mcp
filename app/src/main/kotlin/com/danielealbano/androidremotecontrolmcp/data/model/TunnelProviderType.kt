@@ -16,6 +16,9 @@ enum class TunnelProviderType(
 
     /** ngrok tunnel — requires authtoken, supports stable domains. */
     NGROK("NGROK"),
+
+    /** OpenAI-hosted Secure MCP Tunnel — a local runtime connects outbound to OpenAI. */
+    OPENAI_SECURE("OPENAI_SECURE"),
     ;
 
     companion object {
