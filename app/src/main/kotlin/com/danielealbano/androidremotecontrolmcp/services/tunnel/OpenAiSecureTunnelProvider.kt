@@ -63,7 +63,7 @@ class OpenAiSecureTunnelProvider
                 check(process == null) { "OpenAI Secure MCP Tunnel is already running" }
                 when (val preparation = prepareRuntime(localPort, config)) {
                     is StartPreparation.Invalid -> _status.value = TunnelStatus.Error(preparation.message)
-                    is StartPreparation.Ready -> launchRuntime(preparation.runtime, config.bearerToken)
+                    is StartPreparation.Ready -> launchRuntime(preparation.runtime)
                 }
             }
         }
@@ -110,7 +110,6 @@ class OpenAiSecureTunnelProvider
 
         private suspend fun launchRuntime(
             runtime: RuntimeLaunch,
-            bearerToken: String,
         ) {
             runtime.healthUrlFile.delete()
             var launchedProcess: Process? = null
@@ -369,11 +368,11 @@ class OpenAiSecureTunnelProvider
                 """.trimIndent()
             val bearerHeader =
                 if (includeBearerHeader) {
-                    "  extra_headers:\\n    Authorization: env:$ENV_MCP_RUNTIME_AUTHORIZATION"
+                    "  extra_headers:\n    Authorization: env:$ENV_MCP_RUNTIME_AUTHORIZATION"
                 } else {
                     ""
                 }
-            return "$baseConfig\\n$bearerHeader\\n"
+            return "$baseConfig\n$bearerHeader\n"
         }
 
         private fun yamlQuote(value: String): String {
