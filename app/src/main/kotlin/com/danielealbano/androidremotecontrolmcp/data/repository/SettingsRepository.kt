@@ -197,6 +197,9 @@ interface SettingsRepository :
     /** Updates the Cloudflare tunnel token (required when using token mode). */
     suspend fun updateCloudflareTunnelToken(token: String)
 
+    /** Updates the OpenAI Secure MCP Tunnel ID (not a secret). */
+    suspend fun updateOpenAiTunnelId(tunnelId: String)
+
     /** Updates the optional extra command-line arguments for Cloudflare tunnel. */
     suspend fun updateCloudflareTunnelExtraArgs(extraArgs: String)
 
