@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -257,7 +258,7 @@ class OpenAiSecureTunnelProvider
             healthUrlFile: File,
         ): Boolean {
             val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
-            while (isActiveProcess(active) && System.nanoTime() < deadline) {
+            while (currentCoroutineContext().isActive && process === active && System.nanoTime() < deadline) {
                 if (!active.isAlive) {
                     val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
                     failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
@@ -270,8 +271,6 @@ class OpenAiSecureTunnelProvider
             }
             return false
         }
-
-        private fun isActiveProcess(active: Process): Boolean = process === active && scope.coroutineContext[Job]?.isActive != false
 
         private suspend fun failIfCurrent(
             active: Process,
