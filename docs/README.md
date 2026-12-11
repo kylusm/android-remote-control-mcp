@@ -49,7 +49,7 @@ This folder holds the documentation of Android Remote Control MCP, which is publ
 
 ## 简体中文
 
-- [简体中文文档入口](zh-cn/index.md)
+- [简体中文文档入口](zh-cn.md)
 - [安装应用](zh-cn/getting-started/install.md)
 - [设置手机](zh-cn/getting-started/setup.md)
 - [连接在线 AI 客户端](zh-cn/getting-started/connect-online-agents.md)
