@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -59,94 +60,121 @@ class OpenAiSecureTunnelProvider
         ) {
             mutex.withLock {
                 check(process == null) { "OpenAI Secure MCP Tunnel is already running" }
-
-                val tunnelId = config.openAiTunnelId.trim()
-                if (tunnelId.isBlank()) {
-                    _status.value = TunnelStatus.Error("Enter the OpenAI Secure MCP Tunnel ID in Tunnel settings")
-                    return
-                }
-
-                val runtimeApiKey =
-                    credentialStore.readRuntimeApiKey()
-                        ?: run {
-                            _status.value =
-                                TunnelStatus.Error("Save an OpenAI Tunnel runtime API key in Tunnel settings")
-                            return
-                        }
-
-                if (!config.bearerTokenEnabled || config.bearerToken.isBlank()) {
-                    _status.value =
-                        TunnelStatus.Error(
-                            "Enable MCP bearer-token authentication before using the OpenAI Secure MCP Tunnel",
-                        )
-                    return
-                }
-
-                val executable =
-                    File(context.applicationInfo.nativeLibraryDir, EXECUTABLE_NAME)
-                if (!executable.isFile || !executable.canExecute()) {
-                    _status.value =
-                        TunnelStatus.Error(
-                            "OpenAI tunnel-client is not included for this device ABI. Reinstall a compatible build.",
-                        )
-                    return
-                }
-
-                val directory = File(context.noBackupFilesDir, RUNTIME_DIRECTORY_NAME)
-                if (!directory.exists() && !directory.mkdirs()) {
-                    _status.value = TunnelStatus.Error("Could not create the OpenAI Tunnel runtime directory")
-                    return
-                }
-
-                val healthUrlFile = File(directory, HEALTH_URL_FILE_NAME)
-                val configFile = File(directory, CONFIG_FILE_NAME)
-                healthUrlFile.delete()
-
-                var launchedProcess: Process? = null
-                try {
-                    configFile.writeText(
-                        buildRuntimeConfig(tunnelId, localPort, healthUrlFile.absolutePath),
-                        Charsets.UTF_8,
-                    )
-                    configFile.setReadable(false, false)
-                    configFile.setReadable(true, true)
-                    configFile.setWritable(false, false)
-                    configFile.setWritable(true, true)
-                    configFile.setExecutable(false, false)
-
-                    val builder =
-                        ProcessBuilder(
-                            executable.absolutePath,
-                            "run",
-                            "--config",
-                            configFile.absolutePath,
-                        ).directory(directory).redirectErrorStream(true)
-
-                    builder.environment().apply {
-                        put(ENV_CONTROL_PLANE_API_KEY, runtimeApiKey)
-                        put(ENV_MCP_RUNTIME_AUTHORIZATION, "Bearer ${config.bearerToken}")
-                    }
-
-                    val started = builder.start()
-                    launchedProcess = started
-                    process = started
-                    runtimeDirectory = directory
-                    _status.value = TunnelStatus.Connecting
-                    startOutputReader(started)
-                    startMonitor(started, healthUrlFile)
-                    Log.i(TAG, "OpenAI Secure MCP Tunnel runtime started")
-                } catch (e: Exception) {
-                    process = null
-                    outputReaderJob?.cancel()
-                    outputReaderJob = null
-                    launchedProcess?.let { terminateProcess(it) }
-                    directory.deleteRecursively()
-                    runtimeDirectory = null
-                    _status.value =
-                        TunnelStatus.Error("Could not start OpenAI tunnel-client: ${e.message ?: "unknown error"}")
-                    Log.e(TAG, "Could not start OpenAI tunnel-client", e)
+                when (val preparation = prepareRuntime(localPort, config)) {
+                    is StartPreparation.Invalid -> _status.value = TunnelStatus.Error(preparation.message)
+                    is StartPreparation.Ready -> launchRuntime(preparation.runtime, config.bearerToken)
                 }
             }
+        }
+
+        private fun prepareRuntime(
+            localPort: Int,
+            config: ServerConfig,
+        ): StartPreparation {
+            val tunnelId = config.openAiTunnelId.trim()
+            val runtimeApiKey = credentialStore.readRuntimeApiKey()
+            val executable = File(context.applicationInfo.nativeLibraryDir, EXECUTABLE_NAME)
+            val directory = File(context.noBackupFilesDir, RUNTIME_DIRECTORY_NAME)
+            val validationError =
+                when {
+                    tunnelId.isBlank() -> "Enter the OpenAI Secure MCP Tunnel ID in Tunnel settings"
+                    runtimeApiKey.isNullOrBlank() -> "Save an OpenAI Tunnel runtime API key in Tunnel settings"
+                    !config.bearerTokenEnabled || config.bearerToken.isBlank() ->
+                        "Enable MCP bearer-token authentication before using the OpenAI Secure MCP Tunnel"
+                    !executable.isFile || !executable.canExecute() ->
+                        "OpenAI tunnel-client is not included for this device ABI. Reinstall a compatible build."
+                    else -> null
+                }
+
+            return when {
+                validationError != null -> StartPreparation.Invalid(validationError)
+                !directory.exists() && !directory.mkdirs() ->
+                    StartPreparation.Invalid("Could not create the OpenAI Tunnel runtime directory")
+                else ->
+                    StartPreparation.Ready(
+                        RuntimeLaunch(
+                            tunnelId = tunnelId,
+                            runtimeApiKey = requireNotNull(runtimeApiKey),
+                            bearerToken = config.bearerToken,
+                            localPort = localPort,
+                            executable = executable,
+                            directory = directory,
+                            configFile = File(directory, CONFIG_FILE_NAME),
+                            healthUrlFile = File(directory, HEALTH_URL_FILE_NAME),
+                        ),
+                    )
+            }
+        }
+
+        private suspend fun launchRuntime(
+            runtime: RuntimeLaunch,
+            bearerToken: String,
+        ) {
+            runtime.healthUrlFile.delete()
+            var launchedProcess: Process? = null
+            try {
+                writeRuntimeConfig(runtime)
+                val builder =
+                    ProcessBuilder(
+                        runtime.executable.absolutePath,
+                        "run",
+                        "--config",
+                        runtime.configFile.absolutePath,
+                    ).directory(runtime.directory).redirectErrorStream(true)
+                builder.environment().apply {
+                    put(ENV_CONTROL_PLANE_API_KEY, runtime.runtimeApiKey)
+                    put(ENV_MCP_RUNTIME_AUTHORIZATION, "Bearer $bearerToken")
+                }
+
+                val started = builder.start()
+                launchedProcess = started
+                process = started
+                runtimeDirectory = runtime.directory
+                _status.value = TunnelStatus.Connecting
+                startOutputReader(started)
+                startMonitor(started, runtime.healthUrlFile)
+                Log.i(TAG, "OpenAI Secure MCP Tunnel runtime started")
+            } catch (e: IOException) {
+                handleStartupFailure(runtime, launchedProcess, e)
+            } catch (e: SecurityException) {
+                handleStartupFailure(runtime, launchedProcess, e)
+            } catch (e: IllegalArgumentException) {
+                handleStartupFailure(runtime, launchedProcess, e)
+            } catch (e: IllegalStateException) {
+                handleStartupFailure(runtime, launchedProcess, e)
+            }
+        }
+
+        private fun writeRuntimeConfig(runtime: RuntimeLaunch) {
+            runtime.configFile.writeText(
+                buildRuntimeConfig(
+                    runtime.tunnelId,
+                    runtime.localPort,
+                    runtime.healthUrlFile.absolutePath,
+                ),
+                Charsets.UTF_8,
+            )
+            runtime.configFile.setReadable(false, false)
+            runtime.configFile.setReadable(true, true)
+            runtime.configFile.setWritable(false, false)
+            runtime.configFile.setWritable(true, true)
+            runtime.configFile.setExecutable(false, false)
+        }
+
+        private suspend fun handleStartupFailure(
+            runtime: RuntimeLaunch,
+            launchedProcess: Process?,
+            error: Throwable,
+        ) {
+            process = null
+            outputReaderJob?.cancel()
+            outputReaderJob = null
+            if (launchedProcess != null) terminateProcess(launchedProcess)
+            runtime.directory.deleteRecursively()
+            runtimeDirectory = null
+            _status.value =
+                TunnelStatus.Error("Could not start OpenAI tunnel-client: ${error.message ?: "unknown error"}")
+            Log.e(TAG, "Could not start OpenAI tunnel-client", error)
         }
 
         override suspend fun stop() {
@@ -170,12 +198,14 @@ class OpenAiSecureTunnelProvider
         private fun startOutputReader(active: Process) {
             outputReaderJob =
                 scope.launch {
-                    // Drain the child process output so its pipe cannot fill and block the runtime.
-                    // Do not forward raw lines to Log: third-party diagnostics are not a secret-safe log format.
-                    active.inputStream.bufferedReader().use { reader ->
-                        while (reader.readLine() != null && isActive) {
-                            // Intentionally discard output.
+                    try {
+                        active.inputStream.bufferedReader().use { reader ->
+                            while (reader.readLine() != null && isActive) {
+                                // Drain output without forwarding unreviewed third-party lines to logs.
+                            }
                         }
+                    } catch (_: IOException) {
+                        // A closed process stream is expected during shutdown.
                     }
                 }
         }
@@ -184,55 +214,64 @@ class OpenAiSecureTunnelProvider
             active: Process,
             healthUrlFile: File,
         ) {
-            monitorJob =
-                scope.launch {
-                    try {
-                        val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
-                        var ready = false
-                        while (isActive && process === active && System.nanoTime() < deadline) {
-                            if (!active.isAlive) {
-                                val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
-                                failIfCurrent(
-                                    active,
-                                    "OpenAI tunnel-client exited before becoming ready (code $exitCode)",
-                                )
-                                return@launch
-                            }
-
-                            val healthBaseUrl = healthUrlFile.takeIf { it.isFile }?.readText()?.trim()
-                            if (!healthBaseUrl.isNullOrBlank() && isReady(healthBaseUrl)) {
-                                ready = true
-                                break
-                            }
-                            delay(STARTUP_POLL_INTERVAL_MS)
-                        }
-
-                        if (!ready) {
-                            failIfCurrent(
-                                active,
-                                "OpenAI tunnel-client did not become ready before the startup timeout",
-                            )
-                            return@launch
-                        }
-
-                        if (process === active) {
-                            _status.value =
-                                TunnelStatus.Connected(
-                                    endpoints = emptyList(),
-                                    providerType = TunnelProviderType.OPENAI_SECURE,
-                                )
-                            Log.i(TAG, "OpenAI Secure MCP Tunnel is ready")
-                        }
-
-                        val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
-                        failIfCurrent(active, "OpenAI tunnel-client stopped (code $exitCode)")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        failIfCurrent(active, "OpenAI tunnel-client runtime error: ${e.message ?: "unknown error"}")
-                    }
-                }
+            monitorJob = scope.launch { monitorRuntime(active, healthUrlFile) }
         }
+
+        private suspend fun monitorRuntime(
+            active: Process,
+            healthUrlFile: File,
+        ) {
+            try {
+                if (!waitUntilReady(active, healthUrlFile)) {
+                    failIfCurrent(active, "OpenAI tunnel-client did not become ready before the startup timeout")
+                    return
+                }
+
+                if (process === active) {
+                    _status.value =
+                        TunnelStatus.Connected(
+                            endpoints = emptyList(),
+                            providerType = TunnelProviderType.OPENAI_SECURE,
+                        )
+                    Log.i(TAG, "OpenAI Secure MCP Tunnel is ready")
+                }
+
+                val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
+                failIfCurrent(active, "OpenAI tunnel-client stopped (code $exitCode)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                failIfCurrent(active, "OpenAI tunnel-client runtime I/O error: ${e.message ?: "unknown error"}")
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                failIfCurrent(active, "OpenAI tunnel-client monitor was interrupted")
+            } catch (e: IllegalArgumentException) {
+                failIfCurrent(active, "OpenAI tunnel-client runtime configuration error")
+            } catch (e: SecurityException) {
+                failIfCurrent(active, "OpenAI tunnel-client runtime permission error")
+            }
+        }
+
+        private suspend fun waitUntilReady(
+            active: Process,
+            healthUrlFile: File,
+        ): Boolean {
+            val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
+            while (isActiveProcess(active) && System.nanoTime() < deadline) {
+                if (!active.isAlive) {
+                    val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
+                    failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
+                    return false
+                }
+
+                val healthBaseUrl = healthUrlFile.takeIf { it.isFile }?.readText()?.trim()
+                if (!healthBaseUrl.isNullOrBlank() && isReady(healthBaseUrl)) return true
+                delay(STARTUP_POLL_INTERVAL_MS)
+            }
+            return false
+        }
+
+        private fun isActiveProcess(active: Process): Boolean = process === active && scope.coroutineContext[Job]?.isActive != false
 
         private suspend fun failIfCurrent(
             active: Process,
@@ -273,7 +312,11 @@ class OpenAiSecureTunnelProvider
                 val connection =
                     try {
                         URL(baseUrl.trimEnd('/') + READY_PATH).openConnection() as HttpURLConnection
-                    } catch (_: Exception) {
+                    } catch (_: IOException) {
+                        return@withContext false
+                    } catch (_: IllegalArgumentException) {
+                        return@withContext false
+                    } catch (_: SecurityException) {
                         return@withContext false
                     }
                 try {
@@ -281,7 +324,7 @@ class OpenAiSecureTunnelProvider
                     connection.readTimeout = HEALTH_READ_TIMEOUT_MS
                     connection.requestMethod = "GET"
                     connection.responseCode == HttpURLConnection.HTTP_OK
-                } catch (_: Exception) {
+                } catch (_: IOException) {
                     false
                 } finally {
                     connection.disconnect()
@@ -323,6 +366,23 @@ class OpenAiSecureTunnelProvider
                     .replace("\r", "\\r")
             return "\"$escaped\""
         }
+
+        private sealed interface StartPreparation {
+            data class Invalid(val message: String) : StartPreparation
+
+            data class Ready(val runtime: RuntimeLaunch) : StartPreparation
+        }
+
+        private data class RuntimeLaunch(
+            val tunnelId: String,
+            val runtimeApiKey: String,
+            val bearerToken: String,
+            val localPort: Int,
+            val executable: File,
+            val directory: File,
+            val configFile: File,
+            val healthUrlFile: File,
+        )
 
         private companion object {
             const val TAG = "MCP:OpenAISecureTunnel"
