@@ -27,6 +27,6 @@ runs:
     - name: Build OpenAI tunnel-client for Android
       if: steps.cache-openai-tunnel-client.outputs.cache-hit != 'true'
       shell: bash
-      env:
-        ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ inputs.ndk-version }}
-      run: bash scripts/build_openai_tunnel_client_android.sh
+      run: |
+        ANDROID_NDK_HOME="$ANDROID_HOME/ndk/${{ inputs.ndk-version }}" \
+          bash scripts/build_openai_tunnel_client_android.sh
