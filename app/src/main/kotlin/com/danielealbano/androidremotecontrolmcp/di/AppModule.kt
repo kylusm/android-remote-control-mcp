@@ -13,6 +13,8 @@ import com.danielealbano.androidremotecontrolmcp.data.repository.DownloadSetting
 import com.danielealbano.androidremotecontrolmcp.data.repository.EventChannelSettings
 import com.danielealbano.androidremotecontrolmcp.data.repository.EventChannelSettingsImpl
 import com.danielealbano.androidremotecontrolmcp.data.repository.OAuthClientRepository
+import com.danielealbano.androidremotecontrolmcp.data.repository.OpenAiTunnelSettings
+import com.danielealbano.androidremotecontrolmcp.data.repository.OpenAiTunnelSettingsImpl
 import com.danielealbano.androidremotecontrolmcp.data.repository.OAuthClientRepositoryImpl
 import com.danielealbano.androidremotecontrolmcp.data.repository.ServerLogRepository
 import com.danielealbano.androidremotecontrolmcp.data.repository.ServerLogRepositoryImpl
