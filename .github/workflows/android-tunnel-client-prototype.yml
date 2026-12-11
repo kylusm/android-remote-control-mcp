@@ -1,0 +1,72 @@
+name: Android Secure MCP Tunnel prototype
+
+on:
+  push:
+    branches:
+      - feat/openai-secure-mcp-tunnel
+    paths:
+      - .github/workflows/android-tunnel-client-prototype.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tunnel-client-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-arm64:
+    name: Cross-compile tunnel-client for Android arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout OpenAI tunnel-client
+        uses: actions/checkout@v7
+        with:
+          repository: openai/tunnel-client
+          ref: v0.0.22
+          path: tunnel-client
+
+      - name: Set up Go from upstream go.mod
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: tunnel-client/go.mod
+          cache: true
+          cache-dependency-path: tunnel-client/go.sum
+
+      - name: Build Android arm64 CLI (no CGO)
+        working-directory: tunnel-client
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: '0'
+        run: |
+          go version
+          go env GOOS GOARCH CGO_ENABLED
+          go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/tunnel-client-android-arm64" ./cmd/client
+
+      - name: Verify target architecture and package artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/tunnel-client-android-arm64"
+          file "$binary"
+          readelf -h "$binary" | tee "$RUNNER_TEMP/elf-header.txt"
+          grep -q 'AArch64' "$RUNNER_TEMP/elf-header.txt"
+          go version -m "$binary" | tee "$RUNNER_TEMP/go-build-info.txt"
+          grep -q 'GOOS=android' "$RUNNER_TEMP/go-build-info.txt"
+          mkdir -p "$RUNNER_TEMP/android-tunnel-client"
+          install -m 0755 "$binary" "$RUNNER_TEMP/android-tunnel-client/tunnel-client"
+          cp "$RUNNER_TEMP/elf-header.txt" "$RUNNER_TEMP/android-tunnel-client/"
+          cp "$RUNNER_TEMP/go-build-info.txt" "$RUNNER_TEMP/android-tunnel-client/"
+          (cd "$RUNNER_TEMP" && tar -czf tunnel-client-android-arm64-v0.0.22.tar.gz android-tunnel-client)
+          sha256sum "$RUNNER_TEMP/tunnel-client-android-arm64-v0.0.22.tar.gz"
+
+      - name: Upload Android arm64 prototype artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tunnel-client-android-arm64-v0.0.22
+          path: ${{ runner.temp }}/tunnel-client-android-arm64-v0.0.22.tar.gz
+          if-no-files-found: error
+          retention-days: 14
