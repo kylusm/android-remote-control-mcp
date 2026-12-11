@@ -33,11 +33,14 @@ if [[ -z "${ndk_home}" || ! -d "${ndk_home}" ]]; then
 fi
 
 ndk_bin="${ndk_home}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+arm64_clang="${ndk_bin}/aarch64-linux-android33-clang"
 x86_64_clang="${ndk_bin}/x86_64-linux-android33-clang"
-if [[ ! -x "${x86_64_clang}" ]]; then
-    echo "Android NDK compiler not found: ${x86_64_clang}" >&2
-    exit 1
-fi
+for compiler in "${arm64_clang}" "${x86_64_clang}"; do
+    if [[ ! -x "${compiler}" ]]; then
+        echo "Android NDK compiler not found: ${compiler}" >&2
+        exit 1
+    fi
+done
 
 source_archive="${WORK_DIR}/tunnel-client.tar.gz"
 source_dir="${WORK_DIR}/source"
@@ -51,14 +54,10 @@ mkdir -p "${OUTPUT_DIR}/arm64-v8a" "${OUTPUT_DIR}/x86_64"
 
 (
     cd "${source_dir}"
-    GOOS=android GOARCH=arm64 CGO_ENABLED=0 \
-        go build -trimpath -buildvcs=false -ldflags="-s -w" \
-        -o "${OUTPUT_DIR}/arm64-v8a/libtunnel_client.so" ./cmd/client
-
-    GOOS=android GOARCH=amd64 CGO_ENABLED=1 \
-        CC="${x86_64_clang}" \
-        go build -trimpath -buildvcs=false -ldflags="-s -w" \
-        -o "${OUTPUT_DIR}/x86_64/libtunnel_client.so" ./cmd/client
+    # Android has no /etc/resolv.conf. A CGO-disabled Go build can try [::1]:53
+    # instead of using Android's system resolver. Use the NDK on both ABIs.
+    GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="${arm64_clang}" go build -trimpath -buildvcs=false -ldflags="-s -w" -o "${OUTPUT_DIR}/arm64-v8a/libtunnel_client.so" ./cmd/client
+    GOOS=android GOARCH=amd64 CGO_ENABLED=1 CC="${x86_64_clang}" go build -trimpath -buildvcs=false -ldflags="-s -w" -o "${OUTPUT_DIR}/x86_64/libtunnel_client.so" ./cmd/client
 )
 
 for binary in \
@@ -67,7 +66,12 @@ for binary in \
     chmod 0755 "${binary}"
     file "${binary}"
     readelf -h "${binary}"
-    go version -m "${binary}"
+    build_info="$(go version -m "${binary}")"
+    printf '%s\n' "${build_info}"
+    if ! grep -q 'CGO_ENABLED=1' <<<"${build_info}"; then
+        echo "Android tunnel-client must be built with CGO_ENABLED=1: ${binary}" >&2
+        exit 1
+    fi
 done
 
 echo "Built OpenAI tunnel-client ${TUNNEL_CLIENT_VERSION} (${TUNNEL_CLIENT_COMMIT}) for Android arm64 and x86_64."

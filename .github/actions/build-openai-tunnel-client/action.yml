@@ -22,7 +22,7 @@ runs:
         path: |
           app/src/main/jniLibs/arm64-v8a/libtunnel_client.so
           app/src/main/jniLibs/x86_64/libtunnel_client.so
-        key: openai-tunnel-client-android-v0.0.22-${{ runner.os }}-go1.27.5-ndk${{ inputs.ndk-version }}-a6b1820911559da47f763c0b5e3651eb63702288
+        key: openai-tunnel-client-android-v0.0.22-${{ runner.os }}-go1.27.5-ndk${{ inputs.ndk-version }}-android-cgo-v1-a6b1820911559da47f763c0b5e3651eb63702288
 
     - name: Build OpenAI tunnel-client for Android
       if: steps.cache-openai-tunnel-client.outputs.cache-hit != 'true'

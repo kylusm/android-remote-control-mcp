@@ -67,14 +67,15 @@ jobs:
           mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a
           mkdir -p ../prototype/android-smoke/app/src/main/jniLibs/x86_64
 
-          CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags="-s -w" \
-            -o ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so ./cmd/client
-
           NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          CGO_ENABLED=1 GOARCH=amd64 \
-            CC="$NDK_BIN/x86_64-linux-android33-clang" \
-            go build -trimpath -ldflags="-s -w" \
-            -o ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so ./cmd/client
+          ARM64_CLANG="$NDK_BIN/aarch64-linux-android33-clang"
+          X86_64_CLANG="$NDK_BIN/x86_64-linux-android33-clang"
+          test -x "$ARM64_CLANG"
+          test -x "$X86_64_CLANG"
+
+          # Use Android's system resolver on both ABIs; CGO-disabled Go builds can try [::1]:53.
+          GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="$ARM64_CLANG" go build -trimpath -ldflags="-s -w" -o ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so ./cmd/client
+          GOOS=android GOARCH=amd64 CGO_ENABLED=1 CC="$X86_64_CLANG" go build -trimpath -ldflags="-s -w" -o ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so ./cmd/client
 
           file ../prototype/android-smoke/app/src/main/jniLibs/arm64-v8a/libtunnel_client.so
           file ../prototype/android-smoke/app/src/main/jniLibs/x86_64/libtunnel_client.so
@@ -199,16 +200,27 @@ jobs:
           fi
           adb -s emulator-5554 logcat -c
           adb -s emulator-5554 shell am force-stop "$package_name" || true
+
+          # Start logcat before launching the Activity; INFO also captures WARN/ERROR.
+          smoke_log="$RUNNER_TEMP/tunnel-client-smoke.log"
+          timeout 180s adb -s emulator-5554 logcat -v brief -s TunnelClientSmoke:I AndroidRuntime:E >"$smoke_log" 2>&1 &
+          logcat_pid=$!
+          sleep 2
           adb -s emulator-5554 shell am start -W -n "$package_name/.MainActivity"
 
-          smoke_log="$RUNNER_TEMP/tunnel-client-smoke.log"
-          set +e
-          timeout 180s adb -s emulator-5554 logcat -v brief \
-            -s TunnelClientSmoke:I TunnelClientSmoke:E AndroidRuntime:E \
-            | tee "$smoke_log" \
-            | grep --line-buffered -m 1 -E "EXECUTION_OK|EXECUTION_FAILED"
-          pipeline_status=("${PIPESTATUS[@]}")
-          set -e
+          marker_seen=false
+          for attempt in $(seq 1 180); do
+            if grep -q -E "EXECUTION_OK|EXECUTION_FAILED" "$smoke_log"; then
+              marker_seen=true
+              break
+            fi
+            if ! kill -0 "$logcat_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          kill "$logcat_pid" 2>/dev/null || true
+          wait "$logcat_pid" 2>/dev/null || true
 
           if grep -q "EXECUTION_OK" "$smoke_log"; then
             cat "$smoke_log"
@@ -220,7 +232,7 @@ jobs:
             exit 1
           fi
 
-          echo "No tunnel-client completion marker was observed (logcat pipeline: ${pipeline_status[*]})." >&2
+          echo "No tunnel-client completion marker was observed (marker_seen=$marker_seen)." >&2
           adb -s emulator-5554 logcat -d -b all -t 1200 \
             | grep -Ei "AndroidRuntime|avc: denied|linker|tunnel.client|FATAL EXCEPTION" || true
           cat "$smoke_log" || true
