@@ -62,7 +62,6 @@ private val NGROK_AUTHTOKEN_KEY = stringPreferencesKey("ngrok_authtoken")
 private val NGROK_DOMAIN_KEY = stringPreferencesKey("ngrok_domain")
 private val CLOUDFLARE_TUNNEL_MODE_KEY = stringPreferencesKey("cloudflare_tunnel_mode")
 private val CLOUDFLARE_TUNNEL_TOKEN_KEY = stringPreferencesKey("cloudflare_tunnel_token")
-private val OPENAI_TUNNEL_ID_KEY = stringPreferencesKey("openai_tunnel_id")
 private val CLOUDFLARE_TUNNEL_EXTRA_ARGS_KEY = stringPreferencesKey("cloudflare_tunnel_extra_args")
 private val TUNNEL_PROVIDER_MIGRATED_KEY = booleanPreferencesKey("tunnel_provider_migrated")
 private val FILE_SIZE_LIMIT_KEY = intPreferencesKey("file_size_limit_mb")
@@ -317,13 +316,15 @@ class SettingsRepositoryImpl
         shellSettings: ShellSettings,
         contactsSettings: ContactsSettings,
         starPromptSettings: StarPromptSettings,
+        openAiTunnelSettings: OpenAiTunnelSettings,
     ) : SettingsRepository,
         EventChannelSettings by eventChannelSettings,
         ArcTunnelSettings by arcTunnelSettings,
         DownloadSettings by downloadSettings,
         ShellSettings by shellSettings,
         ContactsSettings by contactsSettings,
-        StarPromptSettings by starPromptSettings {
+        StarPromptSettings by starPromptSettings,
+        OpenAiTunnelSettings by openAiTunnelSettings {
         override val serverConfig: Flow<ServerConfig> =
             dataStore.data.map { prefs ->
                 mapPreferencesToServerConfig(prefs)
@@ -574,11 +575,6 @@ class SettingsRepositoryImpl
         override suspend fun updateCloudflareTunnelToken(token: String) =
             logScalarChange(CLOUDFLARE_TUNNEL_TOKEN_KEY, "cloudflare_tunnel_token", token, "") { _, _ ->
                 "Cloudflare tunnel token changed"
-            }
-
-        override suspend fun updateOpenAiTunnelId(tunnelId: String) =
-            logScalarChange(OPENAI_TUNNEL_ID_KEY, "openai_tunnel_id", tunnelId.trim(), "") { _, _ ->
-                "OpenAI Secure MCP Tunnel ID changed"
             }
 
         override suspend fun updateCloudflareTunnelExtraArgs(extraArgs: String) =
