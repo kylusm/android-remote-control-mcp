@@ -492,7 +492,12 @@ private fun OpenAiSecureTunnelFields(
                     },
                 ),
             style = MaterialTheme.typography.bodySmall,
-            color = if (runtimeApiKeyStored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color =
+                if (runtimeApiKeyStored) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
         if (credentialError != null) {
             Spacer(modifier = Modifier.height(4.dp))
