@@ -85,8 +85,10 @@ jobs:
       - name: Build smoke-test APK
         run: ./gradlew -p prototype/android-smoke :app:assembleDebug
 
-      - name: Install and execute bundled tunnel-client in Android 16 emulator
+      - name: Install and execute bundled tunnel-client in Android 15 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 35
           target: google_apis
