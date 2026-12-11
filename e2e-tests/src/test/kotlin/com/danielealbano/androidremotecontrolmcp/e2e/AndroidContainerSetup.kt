@@ -854,7 +854,7 @@ object AndroidContainerSetup {
                 matches.forEach(System.err::println)
             }
         } catch (e: Exception) {
-            System.err.println("[E2E Diagnostics] logcat collection failed: \${e.message}")
+            System.err.println("[E2E Diagnostics] logcat collection failed: ${e.message}")
         }
     }
 
@@ -867,7 +867,7 @@ object AndroidContainerSetup {
             val contents = runProcess("adb", "-s", serial, "shell", "cat", path, timeoutSeconds = 10L)
             System.err.println("[E2E Diagnostics] $label ($path):\n$contents")
         } catch (e: Exception) {
-            System.err.println("[E2E Diagnostics] $label collection failed: \${e.message}")
+            System.err.println("[E2E Diagnostics] $label collection failed: ${e.message}")
         }
     }
 
