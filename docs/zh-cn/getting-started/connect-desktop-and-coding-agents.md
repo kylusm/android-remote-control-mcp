@@ -24,7 +24,7 @@ Claude Code 和许多编程 Agent 从配置文件读取 MCP 服务。在 Claude 
 }
 ```
 
-Claude Code 也支持通过 OAuth 登录，不必使用静态 Token：省略 `headers`，在 Claude Code 中运行 `/mcp`，选择服务器并进行身份验证。浏览器会打开登录页面，然后在手机上像[在线客户端](connect-online-agents.md#approving-a-login)一样批准授权。授权页面会提醒你：访问权限将授予打开该登录页面的电脑端应用。
+Claude Code 也支持通过 OAuth 登录，不必使用静态 Token：省略 `headers`，在 Claude Code 中运行 `/mcp`，选择服务器并进行身份验证。浏览器会打开登录页面，然后在手机上像[在线客户端](connect-online-agents.md)一样批准授权。授权页面会提醒你：访问权限将授予打开该登录页面的电脑端应用。
 
 Claude Code 只会向 HTTPS 地址或 localhost 发送登录请求，因此可通过隧道登录，但不能通过本地网络或 VPN 上的普通 HTTP 地址登录。Codex 和 VS Code 的登录也遵循相同方式，分别通过它们自己的登录流程授权。
 
