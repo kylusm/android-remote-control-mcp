@@ -89,6 +89,7 @@ class SettingsRepositoryImplTest {
                 ShellSettingsImpl(dataStore, changeLogger, mockk(relaxed = true)),
                 ContactsSettingsImpl(dataStore),
                 StarPromptSettingsImpl(dataStore),
+                OpenAiTunnelSettingsImpl(dataStore, changeLogger),
             )
     }
 
