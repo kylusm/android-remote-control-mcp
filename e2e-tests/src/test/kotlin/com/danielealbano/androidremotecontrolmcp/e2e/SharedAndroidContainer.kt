@@ -203,6 +203,8 @@ object SharedAndroidContainer {
         Runtime.getRuntime().addShutdownHook(
             Thread {
                 cachedContainer?.let { c ->
+                    println("[SharedAndroidContainer] Capturing Redroid diagnostics before shutdown...")
+                    AndroidContainerSetup.dumpDeviceDiagnosticsOnShutdown()
                     println("[SharedAndroidContainer] Stopping shared container...")
                     AndroidContainerSetup.disconnectAdb()
                     if (c.isRunning) {
