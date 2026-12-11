@@ -29,6 +29,7 @@ import com.danielealbano.androidremotecontrolmcp.services.notifications.McpNotif
 import com.danielealbano.androidremotecontrolmcp.services.power.BatteryOptimizationManager
 import com.danielealbano.androidremotecontrolmcp.services.storage.StorageLocationProvider
 import com.danielealbano.androidremotecontrolmcp.services.tunnel.TunnelManager
+import com.danielealbano.androidremotecontrolmcp.services.tunnel.OpenAiTunnelCredentialStore
 import com.danielealbano.androidremotecontrolmcp.utils.CalendarPermissions
 import com.danielealbano.androidremotecontrolmcp.utils.CallsPermissions
 import com.danielealbano.androidremotecontrolmcp.utils.Logger
@@ -60,6 +61,7 @@ class MainViewModel
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
         private val approvalCoordinator: OAuthApprovalCoordinator,
         private val listenerRules: McpListenerRules,
+        private val openAiTunnelCredentialStore: OpenAiTunnelCredentialStore,
     ) : ViewModel() {
         private val _serverConfig = MutableStateFlow(ServerConfig())
         val serverConfig: StateFlow<ServerConfig> = _serverConfig.asStateFlow()
@@ -144,6 +146,15 @@ class MainViewModel
         private val _cloudflareExtraArgsInput = MutableStateFlow("")
         val cloudflareExtraArgsInput: StateFlow<String> = _cloudflareExtraArgsInput.asStateFlow()
 
+        private val _openAiTunnelIdInput = MutableStateFlow("")
+        val openAiTunnelIdInput: StateFlow<String> = _openAiTunnelIdInput.asStateFlow()
+
+        private val _openAiRuntimeApiKeyStored = MutableStateFlow(false)
+        val openAiRuntimeApiKeyStored: StateFlow<Boolean> = _openAiRuntimeApiKeyStored.asStateFlow()
+
+        private val _openAiCredentialError = MutableStateFlow<String?>(null)
+        val openAiCredentialError: StateFlow<String?> = _openAiCredentialError.asStateFlow()
+
         private val _storageLocations = MutableStateFlow<List<StorageLocation>>(emptyList())
         val storageLocations: StateFlow<List<StorageLocation>> = _storageLocations.asStateFlow()
 
@@ -170,6 +181,7 @@ class MainViewModel
 
         init {
             // Apply the one-time auth-model migration before the UI reflects auth defaults.
+            _openAiRuntimeApiKeyStored.value = openAiTunnelCredentialStore.hasRuntimeApiKey()
             viewModelScope.launch(ioDispatcher) {
                 settingsRepository.ensureAuthModelMigrated()
             }
@@ -191,6 +203,7 @@ class MainViewModel
                     _ngrokDomainInput.value = config.ngrokDomain
                     _cloudflareTokenInput.value = config.cloudflareTunnelToken
                     _cloudflareExtraArgsInput.value = config.cloudflareTunnelExtraArgs
+                    _openAiTunnelIdInput.value = config.openAiTunnelId
                     _fileSizeLimitInput.value = config.fileSizeLimitMb.toString()
                     _fileSizeLimitError.value = null
                     _downloadTimeoutInput.value = config.downloadTimeoutSeconds.toString()
@@ -435,6 +448,33 @@ class MainViewModel
             _cloudflareExtraArgsInput.value = extraArgs
             viewModelScope.launch(ioDispatcher) {
                 settingsRepository.updateCloudflareTunnelExtraArgs(extraArgs)
+            }
+        }
+
+        fun updateOpenAiTunnelId(tunnelId: String) {
+            _openAiTunnelIdInput.value = tunnelId
+            viewModelScope.launch(ioDispatcher) {
+                settingsRepository.updateOpenAiTunnelId(tunnelId)
+            }
+        }
+
+        fun saveOpenAiRuntimeApiKey(apiKey: String) {
+            viewModelScope.launch(ioDispatcher) {
+                try {
+                    openAiTunnelCredentialStore.saveRuntimeApiKey(apiKey)
+                    _openAiRuntimeApiKeyStored.value = true
+                    _openAiCredentialError.value = null
+                } catch (e: Exception) {
+                    _openAiCredentialError.value = e.message ?: "Could not save the OpenAI Tunnel runtime key"
+                }
+            }
+        }
+
+        fun clearOpenAiRuntimeApiKey() {
+            viewModelScope.launch(ioDispatcher) {
+                openAiTunnelCredentialStore.clear()
+                _openAiRuntimeApiKeyStored.value = false
+                _openAiCredentialError.value = null
             }
         }
 
