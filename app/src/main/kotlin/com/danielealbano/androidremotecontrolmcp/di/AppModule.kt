@@ -231,6 +231,11 @@ abstract class RepositoryModule {
     @Singleton
     abstract fun bindStarPromptSettings(impl: StarPromptSettingsImpl): StarPromptSettings
 
+    /** Binds the OpenAI Secure MCP Tunnel settings slice delegated to by [SettingsRepositoryImpl]. */
+    @Binds
+    @Singleton
+    abstract fun bindOpenAiTunnelSettings(impl: OpenAiTunnelSettingsImpl): OpenAiTunnelSettings
+
     /** Binds the persisted OAuth client registry. */
     @Binds
     @Singleton
