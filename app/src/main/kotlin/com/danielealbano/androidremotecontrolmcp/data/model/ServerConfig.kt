@@ -25,6 +25,7 @@ package com.danielealbano.androidremotecontrolmcp.data.model
  * @property ngrokDomain The ngrok domain (optional, empty means auto-assigned).
  * @property cloudflareTunnelMode The Cloudflare tunnel mode (Free quick tunnel vs token-based named tunnel).
  * @property cloudflareTunnelToken The Cloudflare tunnel token (required when using token mode).
+ * @property openAiTunnelId The OpenAI Secure MCP Tunnel ID (not a credential).
  * @property arcTunnelBaseAddress Base address of the free E2E tunnel service (`enroll.`, `connect.` and the
  *   tunnel domain `d.` are derived from it).
  * @property arcTunnelCtCheckEnabled Whether the Certificate Transparency check of the tunnel certificate runs.
@@ -66,6 +67,7 @@ data class ServerConfig(
     val ngrokDomain: String = "",
     val cloudflareTunnelMode: CloudflareTunnelMode = CloudflareTunnelMode.FREE,
     val cloudflareTunnelToken: String = "",
+    val openAiTunnelId: String = "",
     val cloudflareTunnelExtraArgs: String = "",
     val arcTunnelBaseAddress: String = DEFAULT_ARC_TUNNEL_BASE_ADDRESS,
     val arcTunnelCtCheckEnabled: Boolean = true,
