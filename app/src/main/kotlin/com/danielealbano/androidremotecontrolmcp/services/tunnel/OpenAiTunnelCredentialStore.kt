@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -12,6 +13,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
+
+class OpenAiTunnelCredentialException(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
 /**
  * Stores the OpenAI Tunnel runtime key as AES-GCM ciphertext protected by an Android Keystore key.
@@ -30,43 +36,56 @@ class OpenAiTunnelCredentialStore
 
         @Synchronized
         fun saveRuntimeApiKey(apiKey: String) {
-            require(apiKey.isNotBlank()) { "OpenAI Tunnel runtime API key cannot be blank" }
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-            val ciphertext = cipher.doFinal(apiKey.toByteArray(Charsets.UTF_8))
-            val combined = cipher.iv + ciphertext
-            val encoded = Base64.encodeToString(combined, Base64.NO_WRAP)
-            check(preferences.edit().putString(KEY_CIPHERTEXT, encoded).commit()) {
-                "Could not persist the encrypted OpenAI Tunnel credential"
+            if (apiKey.isBlank()) {
+                throw OpenAiTunnelCredentialException("OpenAI Tunnel runtime API key cannot be blank")
+            }
+
+            try {
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+                val ciphertext = cipher.doFinal(apiKey.toByteArray(Charsets.UTF_8))
+                val encoded = Base64.encodeToString(cipher.iv + ciphertext, Base64.NO_WRAP)
+                if (!preferences.edit().putString(KEY_CIPHERTEXT, encoded).commit()) {
+                    throw OpenAiTunnelCredentialException("Could not persist the encrypted OpenAI Tunnel credential")
+                }
+            } catch (e: GeneralSecurityException) {
+                throw OpenAiTunnelCredentialException("Could not encrypt the OpenAI Tunnel runtime key", e)
+            } catch (e: SecurityException) {
+                throw OpenAiTunnelCredentialException("Could not access secure storage for the OpenAI Tunnel key", e)
             }
         }
 
         @Synchronized
-        fun readRuntimeApiKey(): String? {
-            val encoded = preferences.getString(KEY_CIPHERTEXT, null) ?: return null
-            val combined =
-                try {
-                    Base64.decode(encoded, Base64.NO_WRAP)
-                } catch (_: IllegalArgumentException) {
+        fun readRuntimeApiKey(): String? =
+            preferences.getString(KEY_CIPHERTEXT, null)?.let(::decryptEncodedCredential)
+
+        private fun decryptEncodedCredential(encoded: String): String? =
+            try {
+                val combined = Base64.decode(encoded, Base64.NO_WRAP)
+                if (combined.size <= GCM_IV_LENGTH_BYTES) {
                     clear()
-                    return null
+                    null
+                } else {
+                    decryptCombinedCredential(combined)
                 }
-            if (combined.size <= GCM_IV_LENGTH_BYTES) {
+            } catch (e: IllegalArgumentException) {
                 clear()
-                return null
+                null
+            } catch (e: GeneralSecurityException) {
+                clear()
+                null
+            } catch (e: SecurityException) {
+                clear()
+                null
             }
 
+        private fun decryptCombinedCredential(combined: ByteArray): String? {
             val iv = combined.copyOfRange(0, GCM_IV_LENGTH_BYTES)
             val ciphertext = combined.copyOfRange(GCM_IV_LENGTH_BYTES, combined.size)
             val plain =
-                try {
-                    Cipher.getInstance(TRANSFORMATION).run {
-                        init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
-                        doFinal(ciphertext)
-                    }
-                } catch (_: Exception) {
-                    clear()
-                    return null
+                Cipher.getInstance(TRANSFORMATION).run {
+                    init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+                    doFinal(ciphertext)
                 }
             return try {
                 String(plain, Charsets.UTF_8)
