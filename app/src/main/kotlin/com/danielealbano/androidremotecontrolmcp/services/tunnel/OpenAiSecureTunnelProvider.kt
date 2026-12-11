@@ -69,7 +69,8 @@ class OpenAiSecureTunnelProvider
                 val runtimeApiKey =
                     credentialStore.readRuntimeApiKey()
                         ?: run {
-                            _status.value = TunnelStatus.Error("Save an OpenAI Tunnel runtime API key in Tunnel settings")
+                            _status.value =
+                                TunnelStatus.Error("Save an OpenAI Tunnel runtime API key in Tunnel settings")
                             return
                         }
 
@@ -141,7 +142,8 @@ class OpenAiSecureTunnelProvider
                     launchedProcess?.let { terminateProcess(it) }
                     directory.deleteRecursively()
                     runtimeDirectory = null
-                    _status.value = TunnelStatus.Error("Could not start OpenAI tunnel-client: ${e.message ?: "unknown error"}")
+                    _status.value =
+                        TunnelStatus.Error("Could not start OpenAI tunnel-client: ${e.message ?: "unknown error"}")
                     Log.e(TAG, "Could not start OpenAI tunnel-client", e)
                 }
             }
@@ -190,7 +192,10 @@ class OpenAiSecureTunnelProvider
                         while (isActive && process === active && System.nanoTime() < deadline) {
                             if (!active.isAlive) {
                                 val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
-                                failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
+                                failIfCurrent(
+                                    active,
+                                    "OpenAI tunnel-client exited before becoming ready (code $exitCode)",
+                                )
                                 return@launch
                             }
 
@@ -203,7 +208,10 @@ class OpenAiSecureTunnelProvider
                         }
 
                         if (!ready) {
-                            failIfCurrent(active, "OpenAI tunnel-client did not become ready before the startup timeout")
+                            failIfCurrent(
+                                active,
+                                "OpenAI tunnel-client did not become ready before the startup timeout",
+                            )
                             return@launch
                         }
 
