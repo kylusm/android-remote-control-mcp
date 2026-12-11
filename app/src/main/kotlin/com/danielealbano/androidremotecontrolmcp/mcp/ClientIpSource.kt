@@ -44,6 +44,9 @@ enum class ClientIpSource {
                     TunnelProviderType.CLOUDFLARE -> CLOUDFLARE
 
                     TunnelProviderType.NGROK -> NGROK
+
+                    // The hosted tunnel does not guarantee a trustworthy original-client IP header.
+                    TunnelProviderType.OPENAI_SECURE -> SOCKET_PEER
                 }
             }
     }
