@@ -279,18 +279,20 @@ class OpenAiSecureTunnelProvider
         ): Boolean {
             val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
             var ready = false
-            while (!ready && System.nanoTime() < deadline) {
-                if (!currentCoroutineContext().isActive || process !== active) break
-
-                if (!active.isAlive) {
+            var monitoring = true
+            while (!ready && System.nanoTime() < deadline && monitoring) {
+                monitoring = currentCoroutineContext().isActive && process === active
+                if (monitoring && !active.isAlive) {
                     val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
                     failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
-                    break
+                    monitoring = false
                 }
 
-                val healthBaseUrl = healthUrlFile.takeIf { it.isFile }?.readText()?.trim()
-                ready = !healthBaseUrl.isNullOrBlank() && isReady(healthBaseUrl)
-                if (!ready) delay(STARTUP_POLL_INTERVAL_MS)
+                if (monitoring) {
+                    val healthBaseUrl = healthUrlFile.takeIf { it.isFile }?.readText()?.trim()
+                    ready = !healthBaseUrl.isNullOrBlank() && isReady(healthBaseUrl)
+                    if (!ready) delay(STARTUP_POLL_INTERVAL_MS)
+                }
             }
             return ready && process === active
         }
