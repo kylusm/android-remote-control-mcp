@@ -464,7 +464,7 @@ class MainViewModel
                     openAiTunnelCredentialStore.saveRuntimeApiKey(apiKey)
                     _openAiRuntimeApiKeyStored.value = true
                     _openAiCredentialError.value = null
-                } catch (e: Exception) {
+                } catch (e: OpenAiTunnelCredentialException) {
                     _openAiCredentialError.value = e.message ?: "Could not save the OpenAI Tunnel runtime key"
                 }
             }
