@@ -276,14 +276,16 @@ class OpenAiSecureTunnelProvider
             active: Process,
             message: String,
         ) {
-            if (process === active) {
-                process = null
-                outputReaderJob?.cancel()
-                outputReaderJob = null
-                _status.value = TunnelStatus.Error(message)
-                terminateProcess(active)
-                runtimeDirectory?.deleteRecursively()
-                runtimeDirectory = null
+            mutex.withLock {
+                if (process === active) {
+                    process = null
+                    outputReaderJob?.cancel()
+                    outputReaderJob = null
+                    _status.value = TunnelStatus.Error(message)
+                    terminateProcess(active)
+                    runtimeDirectory?.deleteRecursively()
+                    runtimeDirectory = null
+                }
             }
         }
 
