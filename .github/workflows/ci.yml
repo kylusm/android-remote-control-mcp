@@ -323,7 +323,6 @@ jobs:
   build-release:
     name: Build Release - ${{ matrix.label }}
     # Keep the experimental OpenAI tunnel branch focused on the FOSS deliverable for now.
-    if: matrix.flavor == 'foss' || github.ref != 'refs/heads/feat/openai-secure-mcp-tunnel'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Keep the experimental OpenAI tunnel branch focused on FOSS. Other refs
