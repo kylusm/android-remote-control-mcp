@@ -24,24 +24,24 @@
 
 工具名称和参数是 MCP 接口的一部分，不应翻译。每个工具的完整参数表、返回结构、错误和安全说明目前仍以英文页面为准：
 
-- [全部工具概览](../tools/overview.md)
-- [屏幕读取](../tools/screen-introspection.md)
-- [系统操作](../tools/system-actions.md)
-- [触摸操作](../tools/touch-actions.md)
-- [手势](../tools/gestures.md)
-- [节点操作](../tools/node-actions.md)
-- [文本输入](../tools/text-input.md)
-- [文件](../tools/files.md)
-- [应用](../tools/apps.md)
-- [相机](../tools/camera.md)
-- [通知](../tools/notifications.md)
-- [位置](../tools/location.md)
-- [Shell](../tools/shell.md)
-- [联系人、通话和日历](../tools/contacts.md)
+- [全部工具概览](tools/overview.md)
+- [屏幕读取](tools/screen-introspection.md)
+- [系统操作](tools/system-actions.md)
+- [触摸操作](tools/touch-actions.md)
+- [手势](tools/gestures.md)
+- [节点操作](tools/node-actions.md)
+- [文本输入](tools/text-input.md)
+- [文件](tools/files.md)
+- [应用](tools/apps.md)
+- [相机](tools/camera.md)
+- [通知](tools/notifications.md)
+- [位置](tools/location.md)
+- [Shell](tools/shell.md)
+- [联系人、通话和日历](tools/contacts.md)
 
 ## 其他英文技术指南
 
 以下页面涉及高级配置或开发工作，目前保留英文原文：
 
-- [通过 ADB 无界面配置](../guides/headless-setup.md)
-- [Event Channel 事件通道](../guides/event-channel.md)
+- [通过 ADB 无界面配置](guides/headless-setup.md)
+- [Event Channel 事件通道](guides/event-channel.md)
