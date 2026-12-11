@@ -26,6 +26,7 @@ import com.danielealbano.androidremotecontrolmcp.services.mcp.McpServerService
 import com.danielealbano.androidremotecontrolmcp.services.power.BatteryOptimizationManager
 import com.danielealbano.androidremotecontrolmcp.services.storage.StorageLocationProvider
 import com.danielealbano.androidremotecontrolmcp.services.tunnel.TunnelManager
+import com.danielealbano.androidremotecontrolmcp.services.tunnel.OpenAiTunnelCredentialStore
 import com.danielealbano.androidremotecontrolmcp.utils.CalendarPermissions
 import com.danielealbano.androidremotecontrolmcp.utils.CallsPermissions
 import com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils
@@ -71,6 +72,7 @@ class MainViewModelTest {
     private lateinit var batteryOptimizationManager: BatteryOptimizationManager
     private lateinit var approvalCoordinator: OAuthApprovalCoordinator
     private lateinit var listenerRules: McpListenerRules
+    private lateinit var openAiTunnelCredentialStore: OpenAiTunnelCredentialStore
     private lateinit var configFlow: MutableStateFlow<ServerConfig>
     private lateinit var tunnelStatusFlow: MutableStateFlow<TunnelStatus>
     private lateinit var pendingApprovalsFlow: MutableStateFlow<List<PendingApproval>>
@@ -125,6 +127,7 @@ class MainViewModelTest {
 
         listenerRules = mockk()
         every { listenerRules.check(any()) } returns ListenerSettingsCheck()
+        openAiTunnelCredentialStore = mockk(relaxed = true)
 
         viewModel =
             MainViewModel(
@@ -135,6 +138,7 @@ class MainViewModelTest {
                 testDispatcher,
                 approvalCoordinator,
                 listenerRules,
+                openAiTunnelCredentialStore,
             )
     }
 
@@ -264,6 +268,7 @@ class MainViewModelTest {
                         testDispatcher,
                         approvalCoordinator,
                         listenerRules,
+                        openAiTunnelCredentialStore,
                     )
                 advanceUntilIdle()
 
