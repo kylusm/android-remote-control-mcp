@@ -46,7 +46,7 @@ class TunnelManager
 
         /**
          * Starts the tunnel of [config], the configuration the server started with (its listeners follow it too):
-         * Cloudflare and ngrok forward to its tunnel local port, the free E2E tunnel serves through [listenerHost].
+         * Cloudflare, ngrok and OpenAI tunnel-client connect to its local port; the free E2E tunnel serves through [listenerHost].
          */
         suspend fun start(
             config: ServerConfig,
