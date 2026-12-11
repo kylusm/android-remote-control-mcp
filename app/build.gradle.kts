@@ -605,7 +605,7 @@ val jacocoExcludes =
     )
 
 tasks.register<JacocoReport>("jacocoTestReport") {
-    dependsOn("testGmsDebugUnitTest")
+    dependsOn("testFossDebugUnitTest")
 
     reports {
         html.required.set(true)
@@ -615,19 +615,19 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         csv.required.set(false)
     }
 
-    // The gmsDebug classes exactly as the unit tests run them: after Hilt's bytecode transform, so @AndroidEntryPoint
-    // classes match the execution data (the old tmp/kotlin-classes/gmsDebug path is no longer produced).
-    val debugClassesDir = "intermediates/classes/gmsDebug/transformGmsDebugClassesWithAsm/dirs"
+    // The fossDebug classes exactly as the unit tests run them: after Hilt's bytecode transform, so @AndroidEntryPoint
+    // classes match the execution data (the old tmp/kotlin-classes/fossDebug path is no longer produced).
+    val debugClassesDir = "intermediates/classes/fossDebug/transformFossDebugClassesWithAsm/dirs"
     val debugTree =
         fileTree(layout.buildDirectory.dir(debugClassesDir)) {
             exclude(jacocoExcludes)
         }
 
     classDirectories.setFrom(debugTree)
-    sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin", "src/gms/kotlin", "src/debug/kotlin"))
+    sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin", "src/foss/kotlin", "src/debug/kotlin"))
     executionData.setFrom(
         fileTree(layout.buildDirectory) {
-            include("jacoco/testGmsDebugUnitTest.exec")
+            include("jacoco/testFossDebugUnitTest.exec")
         },
     )
 }

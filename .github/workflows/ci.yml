@@ -139,7 +139,7 @@ jobs:
       - name: Run unit tests with coverage
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
-        run: ./gradlew :app:test :privacy:test :privacy-benchmark:test jacocoTestReport
+        run: ./gradlew :app:testFossDebugUnitTest :privacy:test :privacy-benchmark:test jacocoTestReport
 
       - name: Upload unit test results
         if: always()
@@ -255,8 +255,8 @@ jobs:
           path: .dbip-cache
           key: dbip-csv-${{ steps.dbip-month.outputs.month }}
 
-      - name: Build gms debug APK (required by E2E tests)
-        run: ./gradlew assembleGmsDebug
+      - name: Build FOSS debug APK (required by E2E tests)
+        run: ./gradlew assembleFossDebug
 
       - name: Set up Android platform-tools (adb)
         run: |

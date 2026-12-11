@@ -101,10 +101,15 @@ class OpenAiSecureTunnelProvider
                 }
 
             return when {
-                validationError != null -> StartPreparation.Invalid(validationError)
-                !directory.exists() && !directory.mkdirs() ->
+                validationError != null -> {
+                    StartPreparation.Invalid(validationError)
+                }
+
+                !directory.exists() && !directory.mkdirs() -> {
                     StartPreparation.Invalid("Could not create the OpenAI Tunnel runtime directory")
-                else ->
+                }
+
+                else -> {
                     StartPreparation.Ready(
                         RuntimeLaunch(
                             tunnelId = tunnelId,
@@ -117,6 +122,7 @@ class OpenAiSecureTunnelProvider
                             healthUrlFile = File(directory, HEALTH_URL_FILE_NAME),
                         ),
                     )
+                }
             }
         }
 
