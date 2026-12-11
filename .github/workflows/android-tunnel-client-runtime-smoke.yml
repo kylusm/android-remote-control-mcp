@@ -201,21 +201,29 @@ jobs:
           adb -s emulator-5554 shell am force-stop "$package_name" || true
           adb -s emulator-5554 shell am start -W -n "$package_name/.MainActivity"
 
-          for attempt in $(seq 1 60); do
-            if adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E | grep -q "EXECUTION_OK"; then
-              adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-              echo "Android native executable smoke test passed."
-              exit 0
-            fi
-            if adb -s emulator-5554 logcat -d -s TunnelClientSmoke:E | grep -q "EXECUTION_FAILED"; then
-              adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-              exit 1
-            fi
-            sleep 1
-          done
+          smoke_log="$RUNNER_TEMP/tunnel-client-smoke.log"
+          set +e
+          timeout 180s adb -s emulator-5554 logcat -v brief \
+            -s TunnelClientSmoke:I TunnelClientSmoke:E AndroidRuntime:E \
+            | tee "$smoke_log" \
+            | grep --line-buffered -m 1 -E "EXECUTION_OK|EXECUTION_FAILED"
+          pipeline_status=("${PIPESTATUS[@]}")
+          set -e
 
-          adb -s emulator-5554 logcat -d -s TunnelClientSmoke:I TunnelClientSmoke:E
-          echo "Timed out waiting for tunnel-client execution result." >&2
+          if grep -q "EXECUTION_OK" "$smoke_log"; then
+            cat "$smoke_log"
+            echo "Android native executable smoke test passed."
+            exit 0
+          fi
+          if grep -q "EXECUTION_FAILED" "$smoke_log"; then
+            cat "$smoke_log"
+            exit 1
+          fi
+
+          echo "No tunnel-client completion marker was observed (logcat pipeline: ${pipeline_status[*]})." >&2
+          adb -s emulator-5554 logcat -d -b all -t 1200 \
+            | grep -Ei "AndroidRuntime|avc: denied|linker|tunnel.client|FATAL EXCEPTION" || true
+          cat "$smoke_log" || true
           exit 1
 
       - name: Upload smoke-test APK and Go executables

@@ -111,11 +111,10 @@ object AndroidContainerSetup {
         return GenericContainer(DockerImageName.parse(DOCKER_IMAGE))
             .withExposedPorts(ADB_PORT, MCP_DEFAULT_PORT)
             .withCommand(
-                // Use Redroid's documented defaults to reduce software-rendered surface-buffer pressure.
-                "androidboot.redroid_width=720",
-                "androidboot.redroid_height=1280",
+                "androidboot.redroid_width=1080",
+                "androidboot.redroid_height=2400",
                 "androidboot.redroid_gpu_mode=guest",
-                "androidboot.redroid_dpi=320",
+                "androidboot.redroid_dpi=420",
                 "androidboot.use_memfd=true",
                 "ro.product.model=Pixel_6",
                 "ro.product.brand=google",
@@ -820,64 +819,6 @@ object AndroidContainerSetup {
         }
 
         System.err.println("[E2E Diagnostics] === End diagnostics dump ===")
-    }
-
-    /**
-     * Captures graphics/framework crash hints before Testcontainers removes the Redroid instance.
-     */
-    fun dumpDeviceDiagnosticsOnShutdown() {
-        val serial = _adbSerial ?: return
-        System.err.println("[E2E Diagnostics] === Redroid shutdown diagnostics ===")
-        dumpRelevantLogcat(serial)
-        dumpDeviceFile(serial, "/proc/meminfo", "Device memory")
-        dumpDeviceFile(serial, "/proc/pressure/memory", "Device memory pressure")
-        System.err.println("[E2E Diagnostics] === End Redroid shutdown diagnostics ===")
-    }
-
-    private fun dumpRelevantLogcat(serial: String) {
-        try {
-            val logcat =
-                runProcess(
-                    "adb",
-                    "-s",
-                    serial,
-                    "shell",
-                    "logcat",
-                    "-b",
-                    "all",
-                    "-d",
-                    "-t",
-                    "2000",
-                    timeoutSeconds = 20L,
-                )
-            val markers =
-                Regex(
-                    "(?i)(FATAL EXCEPTION|Fatal signal|OutOfResources|SurfaceFlinger|lowmemorykiller|lmkd|" +
-                        "out of memory|oom-kill|gralloc|hwcomposer|DEAD_OBJECT|system_server|Watchdog)",
-                )
-            val matches = logcat.lines().filter(markers::containsMatchIn).takeLast(80)
-            if (matches.isEmpty()) {
-                System.err.println("[E2E Diagnostics] No graphics/framework crash markers found in recent logcat.")
-            } else {
-                System.err.println("[E2E Diagnostics] Recent graphics/framework logcat:")
-                matches.forEach(System.err::println)
-            }
-        } catch (e: Exception) {
-            System.err.println("[E2E Diagnostics] logcat collection failed: ${e.message}")
-        }
-    }
-
-    private fun dumpDeviceFile(
-        serial: String,
-        path: String,
-        label: String,
-    ) {
-        try {
-            val contents = runProcess("adb", "-s", serial, "shell", "cat", path, timeoutSeconds = 10L)
-            System.err.println("[E2E Diagnostics] $label ($path):\n$contents")
-        } catch (e: Exception) {
-            System.err.println("[E2E Diagnostics] $label collection failed: ${e.message}")
-        }
     }
 
     /**
