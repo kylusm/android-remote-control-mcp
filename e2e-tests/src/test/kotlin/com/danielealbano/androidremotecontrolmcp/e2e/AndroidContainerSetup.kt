@@ -838,7 +838,16 @@ object AndroidContainerSetup {
         try {
             val logcat =
                 runProcess(
-                    "adb", "-s", serial, "shell", "logcat", "-b", "all", "-d", "-t", "2000",
+                    "adb",
+                    "-s",
+                    serial,
+                    "shell",
+                    "logcat",
+                    "-b",
+                    "all",
+                    "-d",
+                    "-t",
+                    "2000",
                     timeoutSeconds = 20L,
                 )
             val markers =
