@@ -409,8 +409,6 @@ class OpenAiSecureTunnelProvider
                 health:
                   listen_addr: "127.0.0.1:0"
                   url_file: ${yamlQuote(healthUrlPath)}
-                admin_ui:
-                  enabled: false
                 log:
                   level: warn
                   format: json
