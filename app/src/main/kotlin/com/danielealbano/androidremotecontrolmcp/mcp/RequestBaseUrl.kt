@@ -113,6 +113,8 @@ fun overrideBaseUrl(override: String): String? = override.trim().ifEmpty { null 
 /** Coroutine-context element carrying the per-request base URL into MCP tool handlers. */
 class RequestBaseUrlElement(
     val baseUrl: String,
+    /** Null when the active transport cannot expose the separate HTTP file-download route. */
+    val shareLinkBaseUrl: String? = baseUrl,
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<RequestBaseUrlElement>
 }
@@ -121,6 +123,17 @@ class RequestBaseUrlElement(
 suspend fun currentRequestBaseUrl(fallback: suspend () -> String): String {
     val element = coroutineContext[RequestBaseUrlElement]
     return element?.baseUrl ?: fallback()
+}
+
+/**
+ * Base URL for a separately fetched file link, or null when the current transport only forwards MCP traffic.
+ *
+ * A present request context with a null share-link URL is intentional and must not fall back to a private
+ * listener address. Outside an MCP request, [fallback] preserves the existing local/direct-access behavior.
+ */
+suspend fun currentRequestShareLinkBaseUrl(fallback: suspend () -> String?): String? {
+    val element = coroutineContext[RequestBaseUrlElement]
+    return if (element == null) fallback() else element.shareLinkBaseUrl
 }
 
 /** The canonical MCP resource identifier (`<base>/mcp`) used as the OAuth `aud`/`resource`. */

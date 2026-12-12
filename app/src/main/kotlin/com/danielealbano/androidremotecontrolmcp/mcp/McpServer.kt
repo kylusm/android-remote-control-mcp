@@ -4,6 +4,7 @@ import android.util.Log
 import com.danielealbano.androidremotecontrolmcp.BuildConfig
 import com.danielealbano.androidremotecontrolmcp.data.model.ServerConfig
 import com.danielealbano.androidremotecontrolmcp.data.model.ServerLogEntry
+import com.danielealbano.androidremotecontrolmcp.data.model.TunnelProviderType
 import com.danielealbano.androidremotecontrolmcp.data.repository.ServerLogRepository
 import com.danielealbano.androidremotecontrolmcp.mcp.oauth.OAuthAccessValidator
 import com.danielealbano.androidremotecontrolmcp.mcp.oauth.OAuthRouteDeps
@@ -367,6 +368,12 @@ class McpServer(
         installMcpStatelessTransport(
             publicUrlOverride = config.publicUrlOverride,
             inFlightToolCalls = inFlightToolCalls,
+            shareLinksAvailable =
+                !(
+                    config.tunnelEnabled &&
+                        config.tunnelProvider == TunnelProviderType.OPENAI_SECURE &&
+                        config.publicUrlOverride.isBlank()
+                ),
         ) {
             mcpSdkServer
         }

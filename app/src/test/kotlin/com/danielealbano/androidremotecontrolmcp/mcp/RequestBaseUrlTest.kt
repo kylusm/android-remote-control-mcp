@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -248,6 +249,41 @@ class RequestBaseUrlTest {
                 }
             assertEquals("https://from-element", viaElement)
             assertEquals("https://fallback", currentRequestBaseUrl { "https://fallback" })
+        }
+
+    @Test
+    @DisplayName("an explicitly unavailable share-link URL does not fall back to a private listener URL")
+    fun unavailableShareLinkDoesNotUseFallback() =
+        runTest {
+            val value =
+                withContext(
+                    RequestBaseUrlElement(
+                        baseUrl = "https://openai-tunnel.example",
+                        shareLinkBaseUrl = null,
+                    ),
+                ) {
+                    currentRequestShareLinkBaseUrl { "http://192.168.1.5:8080" }
+                }
+            assertNull(value)
+        }
+
+    @Test
+    @DisplayName("share-link URL uses request context when available and the fallback only outside a request")
+    fun shareLinkUrlUsesContextOrFallback() =
+        runTest {
+            val fromRequest =
+                withContext(
+                    RequestBaseUrlElement(
+                        baseUrl = "https://tunnel.example",
+                        shareLinkBaseUrl = "https://files.example",
+                    ),
+                ) {
+                    currentRequestShareLinkBaseUrl { "https://fallback.example" }
+                }
+            val fromFallback = currentRequestShareLinkBaseUrl { "https://fallback.example" }
+
+            assertEquals("https://files.example", fromRequest)
+            assertEquals("https://fallback.example", fromFallback)
         }
 
     @Test

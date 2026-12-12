@@ -31,7 +31,8 @@ sealed class TunnelStatus {
      * Tunnel is connected and running.
      *
      * @property endpoints The public endpoint(s). May be EMPTY for a Cloudflare token tunnel that
-     *   has connected to the edge but has no public hostname configured yet ("no route configured").
+     *   has connected to the edge but has no public hostname configured yet ("no route configured"), or for
+     *   OpenAI Secure MCP Tunnel, which does not expose a public HTTP endpoint for the local MCP listener.
      *   Free/ngrok always expose exactly one (always-valid) endpoint.
      * @property providerType The provider that created this tunnel.
      */

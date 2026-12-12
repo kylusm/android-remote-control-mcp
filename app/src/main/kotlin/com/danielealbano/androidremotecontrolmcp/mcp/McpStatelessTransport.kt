@@ -61,17 +61,25 @@ private const val TAG = "MCP:StatelessTransport"
  *
  * @param publicUrlOverride Pins the base URL host; empty means derive it from the request.
  * @param inFlightToolCalls The running tool calls; MUST be the instance the tools are registered with.
+ * @param shareLinksAvailable Whether the request's Host/base URL can also serve the separate `/s/{token}` route.
  * @param block Provider for the MCP [Server] instance to serve each request.
  */
 fun Application.installMcpStatelessTransport(
     publicUrlOverride: String = "",
     inFlightToolCalls: InFlightToolCalls,
+    shareLinksAvailable: Boolean = true,
     block: () -> Server,
 ) {
     routing {
         route("/mcp") {
             intercept(ApplicationCallPipeline.Plugins) {
-                withContext(RequestBaseUrlElement(effectiveBaseUrl(call, publicUrlOverride))) {
+                val baseUrl = effectiveBaseUrl(call, publicUrlOverride)
+                withContext(
+                    RequestBaseUrlElement(
+                        baseUrl = baseUrl,
+                        shareLinkBaseUrl = baseUrl.takeIf { shareLinksAvailable },
+                    ),
+                ) {
                     proceed()
                 }
             }

@@ -4,7 +4,7 @@ package com.danielealbano.androidremotecontrolmcp.mcp.tools
 
 import com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig
 import com.danielealbano.androidremotecontrolmcp.mcp.McpToolException
-import com.danielealbano.androidremotecontrolmcp.mcp.currentRequestBaseUrl
+import com.danielealbano.androidremotecontrolmcp.mcp.currentRequestShareLinkBaseUrl
 import com.danielealbano.androidremotecontrolmcp.privacy.PrivacyToolGate
 import com.danielealbano.androidremotecontrolmcp.services.sharing.EphemeralFileLinkService
 import com.danielealbano.androidremotecontrolmcp.services.sharing.SharedContentClassifier
@@ -89,15 +89,25 @@ class GetSharedContentHandler(
 
             item.bytes != null -> {
                 val name = item.fileName ?: "file"
-                val url =
-                    currentRequestBaseUrl { baseUrlProvider() } +
-                        linkService.pathFor(linkService.register(item.bytes, item.mimeType, name))
-                content +=
-                    TextContent(
-                        text =
-                            "File '$name' ${item.mimeType} (${item.sizeBytes} bytes) at $url (expires 1h). " +
-                                "You can web_fetch text/PDF URLs to read them; other types are download-only.",
-                    )
+                val baseUrl = currentRequestShareLinkBaseUrl { baseUrlProvider() }
+                if (baseUrl == null) {
+                    content +=
+                        TextContent(
+                            text =
+                                "File '$name' ${item.mimeType} (${item.sizeBytes} bytes) was shared, but no " +
+                                    "download URL is available through OpenAI Secure MCP Tunnel. The tunnel " +
+                                    "forwards MCP requests, not the separate /s file-download route. Re-share " +
+                                    "after configuring a reachable Public URL override or use another tunnel provider.",
+                        )
+                } else {
+                    val url = baseUrl + linkService.pathFor(linkService.register(item.bytes, item.mimeType, name))
+                    content +=
+                        TextContent(
+                            text =
+                                "File '$name' ${item.mimeType} (${item.sizeBytes} bytes) at $url (expires 1h). " +
+                                    "You can web_fetch text/PDF URLs to read them; other types are download-only.",
+                        )
+                }
             }
 
             else -> {
@@ -121,23 +131,32 @@ class GetSharedContentHandler(
     ) {
         val name = item.fileName ?: "image"
         val inline = runCatching { SharedContentClassifier.downscaleToInline(bytes, item.mimeType) }.getOrNull()
+        val baseUrl = currentRequestShareLinkBaseUrl { baseUrlProvider() }
         val url =
-            currentRequestBaseUrl { baseUrlProvider() } +
-                linkService.pathFor(linkService.register(bytes, item.mimeType, name))
+            baseUrl?.let {
+                it + linkService.pathFor(linkService.register(bytes, item.mimeType, name))
+            }
         if (inline != null) {
             content += ImageContent(data = inline.base64, mimeType = inline.mimeType)
-            content +=
-                TextContent(
-                    text =
-                        "Image '$name' (${item.sizeBytes} bytes). Original (full-res) at $url " +
-                            "(expires 1h). Only share this URL with the user if they ask for the original.",
-                )
+            val originalMessage =
+                if (url != null) {
+                    "Original (full-res) at $url (expires 1h). Only share this URL with the user if they ask for the original."
+                } else {
+                    "Original full-resolution download is unavailable through OpenAI Secure MCP Tunnel; " +
+                        "the inline preview is included. Configure a reachable Public URL override or use another tunnel provider."
+                }
+            content += TextContent(text = "Image '$name' (${item.sizeBytes} bytes). $originalMessage")
         } else {
+            val downloadMessage =
+                if (url != null) {
+                    "download it at $url (expires 1h)."
+                } else {
+                    "it cannot be downloaded through OpenAI Secure MCP Tunnel because the tunnel only forwards MCP requests, " +
+                        "not the separate /s file-download route."
+                }
             content +=
                 TextContent(
-                    text =
-                        "Image '$name' ${item.mimeType} (${item.sizeBytes} bytes) could not be decoded; " +
-                            "download it at $url (expires 1h).",
+                    text = "Image '$name' ${item.mimeType} (${item.sizeBytes} bytes) could not be decoded; $downloadMessage",
                 )
         }
     }
@@ -186,9 +205,15 @@ class ShareFileViaWebHandler(
         val locationId = McpToolUtils.requireString(arguments, "location_id")
         val path = McpToolUtils.requireString(arguments, "path")
 
+        val baseUrl =
+            currentRequestShareLinkBaseUrl { baseUrlProvider() }
+                ?: throw McpToolException.ActionFailed(
+                    "Download links are unavailable through OpenAI Secure MCP Tunnel because it forwards MCP requests, " +
+                        "not the separate /s file-download route. Configure a reachable Public URL override or use another tunnel provider.",
+                )
         val result = readOrThrow(locationId, path)
         val token = linkService.register(result.bytes, result.mimeType, result.fileName)
-        val url = currentRequestBaseUrl { baseUrlProvider() } + linkService.pathFor(token)
+        val url = baseUrl + linkService.pathFor(token)
 
         // The filename is device-derived and can carry PII (e.g. Passport_John_Doe.pdf); redact it.
         val displayName = privacyToolGate.text(result.fileName, "file name")
