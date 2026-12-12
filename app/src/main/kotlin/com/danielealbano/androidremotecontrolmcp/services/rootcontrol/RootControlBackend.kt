@@ -18,7 +18,7 @@ enum class RootControlCapability {
 }
 
 sealed interface RootControlStatus {
-    data object ModuleNotInstalled : RootControlStatus
+    data object NotConnected : RootControlStatus
 
     data object RootPermissionNotGranted : RootControlStatus
 
@@ -179,6 +179,11 @@ data class RootControlBatchResult(
  * The API intentionally has no "run command", arbitrary path, or raw script operation.
  */
 interface RootControlBackend {
+    /** Requests a KernelSU grant and starts the private root agent session. */
+    suspend fun connect(): RootControlStatus
+
+    suspend fun disconnect()
+
     suspend fun status(): RootControlStatus
 
     suspend fun captureScreen(): RootScreenFrame
