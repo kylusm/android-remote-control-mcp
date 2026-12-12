@@ -13,9 +13,10 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /**
- * Derivation of the public base URL the client actually connected on, used by every absolute URL the
- * server hands out (OAuth metadata, share-content links). The host is taken from `X-Forwarded-Host` /
- * `Host` / the HTTP/2 `:authority` and the scheme from `X-Forwarded-Proto` / the listener scheme, so the
+ * Derivation of the base URL the client actually connected on, used by OAuth metadata and other absolute
+ * URLs. File sharing uses a separate share-link base URL, which can be disabled when a transport only
+ * forwards MCP requests. The host is taken from `X-Forwarded-Host` / `Host` / the HTTP/2 `:authority`
+ * and the scheme from `X-Forwarded-Proto` / the listener scheme, so the
  * URL is reachable across all topologies (cloudflared, ngrok, Tailscale Funnel, router/DDNS, the free E2E
  * tunnel).
  *

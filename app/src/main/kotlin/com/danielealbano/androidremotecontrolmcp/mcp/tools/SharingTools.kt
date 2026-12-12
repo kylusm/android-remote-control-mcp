@@ -29,8 +29,8 @@ import kotlinx.serialization.json.putJsonObject
  * MCP tool handler for `get_shared_content`.
  *
  * Drains the [SharedContentInbox] (consume-on-read) and returns each item: text inline; images as a
- * downscaled [ImageContent] plus a full-res capability URL; other files as a capability URL. The
- * untrusted-content warning is the first content block (device-derived content).
+ * downscaled [ImageContent] plus a full-res capability URL when a public file route is available; other
+ * files as capability URLs when available. MCP-only tunnels return clear file-link availability notes.
  */
 class GetSharedContentHandler(
     private val inbox: SharedContentInbox,
@@ -140,10 +140,12 @@ class GetSharedContentHandler(
             content += ImageContent(data = inline.base64, mimeType = inline.mimeType)
             val originalMessage =
                 if (url != null) {
-                    "Original (full-res) at $url (expires 1h). Only share this URL with the user if they ask for the original."
+                    "Original (full-res) at $url (expires 1h). " +
+                        "Only share this URL with the user if they ask for the original."
                 } else {
                     "Original full-resolution download is unavailable through OpenAI Secure MCP Tunnel; " +
-                        "the inline preview is included. Configure a reachable Public URL override or use another tunnel provider."
+                        "the inline preview is included. Configure a reachable Public URL override " +
+                        "or use another tunnel provider."
                 }
             content += TextContent(text = "Image '$name' (${item.sizeBytes} bytes). $originalMessage")
         } else {
@@ -151,7 +153,8 @@ class GetSharedContentHandler(
                 if (url != null) {
                     "download it at $url (expires 1h)."
                 } else {
-                    "it cannot be downloaded through OpenAI Secure MCP Tunnel because the tunnel only forwards MCP requests, " +
+                    "it cannot be downloaded through OpenAI Secure MCP Tunnel because " +
+                        "the tunnel only forwards MCP requests, " +
                         "not the separate /s file-download route."
                 }
             content +=
@@ -208,8 +211,10 @@ class ShareFileViaWebHandler(
         val baseUrl =
             currentRequestShareLinkBaseUrl { baseUrlProvider() }
                 ?: throw McpToolException.ActionFailed(
-                    "Download links are unavailable through OpenAI Secure MCP Tunnel because it forwards MCP requests, " +
-                        "not the separate /s file-download route. Configure a reachable Public URL override or use another tunnel provider.",
+                    "Download links are unavailable through OpenAI Secure MCP Tunnel " +
+                        "because it forwards MCP requests, " +
+                        "not the separate /s file-download route. Configure a reachable Public URL override " +
+                        "or use another tunnel provider.",
                 )
         val result = readOrThrow(locationId, path)
         val token = linkService.register(result.bytes, result.mimeType, result.fileName)

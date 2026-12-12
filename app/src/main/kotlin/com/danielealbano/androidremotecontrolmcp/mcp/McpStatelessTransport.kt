@@ -37,8 +37,8 @@ private const val TAG = "MCP:StatelessTransport"
 
 /**
  * Installs the MCP stateless Streamable HTTP transport at `/mcp` (JSON responses, no SSE), together with a
- * per-request [RequestBaseUrlElement] scoped to the `/mcp` route so MCP tool handlers can build absolute links
- * (e.g. ephemeral file links).
+ * per-request [RequestBaseUrlElement] scoped to the `/mcp` route so handlers know the request base URL and
+ * whether the separate ephemeral file-download route can be reached through that transport.
  *
  * Each POST is served by a fresh SDK session, bound in [inFlightToolCalls] to the POST's [McpCaller] while it runs: a
  * tool handler finds its caller through its session, whether the session runs it inline in the request coroutine
