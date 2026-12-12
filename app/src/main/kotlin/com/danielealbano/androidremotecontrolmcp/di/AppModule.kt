@@ -80,6 +80,8 @@ import com.danielealbano.androidremotecontrolmcp.services.screencapture.ApiLevel
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.DefaultApiLevelProvider
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenCaptureProvider
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenCaptureProviderImpl
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackendImpl
 import com.danielealbano.androidremotecontrolmcp.services.sharing.EphemeralFileLinkService
 import com.danielealbano.androidremotecontrolmcp.services.sharing.EphemeralFileLinkServiceImpl
 import com.danielealbano.androidremotecontrolmcp.services.sharing.SharedContentInbox
@@ -287,6 +289,10 @@ abstract class ServiceModule {
     @Binds
     @Singleton
     abstract fun bindActionExecutor(impl: ActionExecutorImpl): ActionExecutor
+
+    @Binds
+    @Singleton
+    abstract fun bindRootControlBackend(impl: RootControlBackendImpl): RootControlBackend
 
     @Binds
     @Singleton
