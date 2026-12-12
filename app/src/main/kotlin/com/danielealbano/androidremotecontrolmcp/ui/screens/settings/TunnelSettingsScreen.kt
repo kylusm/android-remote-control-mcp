@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -125,30 +127,38 @@ fun TunnelSettingsScreen(
             }
 
             // Tunnel Enable/Disable Toggle
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth().toggleable(
-                        value = serverConfig.tunnelEnabled,
-                        enabled = isEnabled,
-                        role = Role.Switch,
-                        onValueChange = { on ->
-                            viewModel.updateTunnelEnabled(on)
-                            if (on && arcSelected) arcViewModel.requestEnrollment()
-                        },
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Text(
-                    text = stringResource(R.string.remote_access_enabled_label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = serverConfig.tunnelEnabled,
-                    onCheckedChange = null,
-                    enabled = isEnabled,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = serverConfig.tunnelEnabled,
+                                enabled = isEnabled,
+                                role = Role.Switch,
+                                onValueChange = { on ->
+                                    viewModel.updateTunnelEnabled(on)
+                                    if (on && arcSelected) arcViewModel.requestEnrollment()
+                                },
+                            ).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.remote_access_enabled_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = serverConfig.tunnelEnabled,
+                        onCheckedChange = null,
+                        enabled = isEnabled,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -156,49 +166,45 @@ fun TunnelSettingsScreen(
             // Tunnel Provider Selector
             Text(
                 text = stringResource(R.string.remote_access_provider_label),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleSmall,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Column(modifier = Modifier.selectableGroup()) {
-                TunnelProviderType.entries.forEach { provider ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = provider == serverConfig.tunnelProvider,
-                                    onClick = { viewModel.updateTunnelProvider(provider) },
-                                    role = Role.RadioButton,
-                                    enabled = isEnabled,
-                                ).padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = provider == serverConfig.tunnelProvider,
-                            onClick = null,
-                            enabled = isEnabled,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        if (provider == TunnelProviderType.ARC_TUNNEL) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(modifier = Modifier.selectableGroup().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    TunnelProviderType.entries.forEach { provider ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = provider == serverConfig.tunnelProvider,
+                                        onClick = { viewModel.updateTunnelProvider(provider) },
+                                        role = Role.RadioButton,
+                                        enabled = isEnabled,
+                                    ).padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = provider == serverConfig.tunnelProvider,
+                                onClick = null,
+                                enabled = isEnabled,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = stringResource(R.string.remote_access_provider_arc_tunnel),
+                                    text = providerTitle(provider),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
-                                    text = stringResource(R.string.remote_access_provider_arc_tunnel_desc),
+                                    text = providerDescription(provider),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        } else {
-                            Text(text = providerTitle(provider), style = MaterialTheme.typography.bodyLarge)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = providerDescription(provider),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
@@ -441,93 +447,99 @@ private fun OpenAiSecureTunnelFields(
     var runtimeApiKey by remember { mutableStateOf("") }
     var showRuntimeApiKey by remember { mutableStateOf(false) }
 
-    Column {
-        Text(
-            text = stringResource(R.string.remote_access_openai_secure_tunnel_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = tunnelId,
-            onValueChange = onTunnelIdChange,
-            label = { Text(stringResource(R.string.remote_access_openai_tunnel_id_label)) },
-            placeholder = { Text(stringResource(R.string.remote_access_openai_tunnel_id_hint)) },
-            singleLine = true,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = runtimeApiKey,
-            onValueChange = { runtimeApiKey = it },
-            label = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_label)) },
-            placeholder = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_hint)) },
-            singleLine = true,
-            enabled = enabled,
-            visualTransformation = if (showRuntimeApiKey) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { showRuntimeApiKey = !showRuntimeApiKey }) {
-                    Icon(
-                        imageVector = if (showRuntimeApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription =
-                            if (showRuntimeApiKey) {
-                                stringResource(R.string.remote_access_ngrok_authtoken_hide)
-                            } else {
-                                stringResource(R.string.remote_access_ngrok_authtoken_show)
-                            },
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text =
-                stringResource(
-                    if (runtimeApiKeyStored) {
-                        R.string.remote_access_openai_runtime_api_key_saved
-                    } else {
-                        R.string.remote_access_openai_runtime_api_key_missing
-                    },
-                ),
-            style = MaterialTheme.typography.bodySmall,
-            color =
-                if (runtimeApiKeyStored) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.remote_access_openai_secure_tunnel_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = tunnelId,
+                onValueChange = onTunnelIdChange,
+                label = { Text(stringResource(R.string.remote_access_openai_tunnel_id_label)) },
+                placeholder = { Text(stringResource(R.string.remote_access_openai_tunnel_id_hint)) },
+                singleLine = true,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = runtimeApiKey,
+                onValueChange = { runtimeApiKey = it },
+                label = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_label)) },
+                placeholder = { Text(stringResource(R.string.remote_access_openai_runtime_api_key_hint)) },
+                singleLine = true,
+                enabled = enabled,
+                visualTransformation = if (showRuntimeApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showRuntimeApiKey = !showRuntimeApiKey }) {
+                        Icon(
+                            imageVector = if (showRuntimeApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription =
+                                if (showRuntimeApiKey) {
+                                    stringResource(R.string.remote_access_ngrok_authtoken_hide)
+                                } else {
+                                    stringResource(R.string.remote_access_ngrok_authtoken_show)
+                                },
+                        )
+                    }
                 },
-        )
-        if (credentialError != null) {
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = credentialError,
+                text =
+                    stringResource(
+                        if (runtimeApiKeyStored) {
+                            R.string.remote_access_openai_runtime_api_key_saved
+                        } else {
+                            R.string.remote_access_openai_runtime_api_key_missing
+                        },
+                    ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = {
-                    onSaveRuntimeApiKey(runtimeApiKey)
-                    runtimeApiKey = ""
-                    showRuntimeApiKey = false
-                },
-                enabled = enabled && runtimeApiKey.isNotBlank(),
-            ) {
-                Text(stringResource(R.string.remote_access_openai_runtime_api_key_save))
-            }
-            if (runtimeApiKeyStored) {
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = {
-                        onClearRuntimeApiKey()
-                        runtimeApiKey = ""
+                color =
+                    if (runtimeApiKeyStored) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    enabled = enabled,
+            )
+            if (credentialError != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = credentialError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        onSaveRuntimeApiKey(runtimeApiKey)
+                        runtimeApiKey = ""
+                        showRuntimeApiKey = false
+                    },
+                    enabled = enabled && runtimeApiKey.isNotBlank(),
                 ) {
-                    Text(stringResource(R.string.remote_access_openai_runtime_api_key_clear))
+                    Text(stringResource(R.string.remote_access_openai_runtime_api_key_save))
+                }
+                if (runtimeApiKeyStored) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(
+                        onClick = {
+                            onClearRuntimeApiKey()
+                            runtimeApiKey = ""
+                        },
+                        enabled = enabled,
+                    ) {
+                        Text(stringResource(R.string.remote_access_openai_runtime_api_key_clear))
+                    }
                 }
             }
         }

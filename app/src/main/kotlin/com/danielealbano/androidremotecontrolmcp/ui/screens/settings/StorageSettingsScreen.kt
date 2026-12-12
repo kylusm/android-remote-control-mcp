@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -255,115 +257,123 @@ fun StorageSettingsScreen(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
-                    value = fileSizeLimitInput,
-                    onValueChange = viewModel::updateFileSizeLimit,
-                    label = { Text(stringResource(R.string.storage_file_size_limit_label)) },
-                    isError = fileSizeLimitError != null,
-                    supportingText = fileSizeLimitError?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = downloadTimeoutInput,
-                    onValueChange = viewModel::updateDownloadTimeout,
-                    label = { Text(stringResource(R.string.storage_download_timeout_label)) },
-                    isError = downloadTimeoutError != null,
-                    supportingText = downloadTimeoutError?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().toggleable(
-                            value = serverConfig.allowHttpDownloads,
-                            role = Role.Switch,
-                            onValueChange = viewModel::updateAllowHttpDownloads,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.storage_allow_http_downloads_label),
-                            style = MaterialTheme.typography.bodyLarge,
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OutlinedTextField(
+                            value = fileSizeLimitInput,
+                            onValueChange = viewModel::updateFileSizeLimit,
+                            label = { Text(stringResource(R.string.storage_file_size_limit_label)) },
+                            isError = fileSizeLimitError != null,
+                            supportingText = fileSizeLimitError?.let { { Text(it) } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        Text(
-                            text = stringResource(R.string.storage_allow_http_downloads_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = downloadTimeoutInput,
+                            onValueChange = viewModel::updateDownloadTimeout,
+                            label = { Text(stringResource(R.string.storage_download_timeout_label)) },
+                            isError = downloadTimeoutError != null,
+                            supportingText = downloadTimeoutError?.let { { Text(it) } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth().toggleable(
+                                    value = serverConfig.allowHttpDownloads,
+                                    role = Role.Switch,
+                                    onValueChange = viewModel::updateAllowHttpDownloads,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.storage_allow_http_downloads_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.storage_allow_http_downloads_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = serverConfig.allowHttpDownloads,
+                                onCheckedChange = null,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth().toggleable(
+                                    value = serverConfig.allowUnverifiedHttpsCerts,
+                                    role = Role.Switch,
+                                    onValueChange = viewModel::updateAllowUnverifiedHttpsCerts,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.storage_allow_unverified_https_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.storage_allow_unverified_https_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = serverConfig.allowUnverifiedHttpsCerts,
+                                onCheckedChange = null,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth().toggleable(
+                                    value = serverConfig.blockLocalNetworkDownloads,
+                                    role = Role.Switch,
+                                    onValueChange = viewModel::updateBlockLocalNetworkDownloads,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.storage_block_local_network_downloads_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.storage_block_local_network_downloads_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = serverConfig.blockLocalNetworkDownloads,
+                                onCheckedChange = null,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        }
                     }
-                    Switch(
-                        checked = serverConfig.allowHttpDownloads,
-                        onCheckedChange = null,
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().toggleable(
-                            value = serverConfig.allowUnverifiedHttpsCerts,
-                            role = Role.Switch,
-                            onValueChange = viewModel::updateAllowUnverifiedHttpsCerts,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.storage_allow_unverified_https_label),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            text = stringResource(R.string.storage_allow_unverified_https_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = serverConfig.allowUnverifiedHttpsCerts,
-                        onCheckedChange = null,
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().toggleable(
-                            value = serverConfig.blockLocalNetworkDownloads,
-                            role = Role.Switch,
-                            onValueChange = viewModel::updateBlockLocalNetworkDownloads,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.storage_block_local_network_downloads_label),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            text = stringResource(R.string.storage_block_local_network_downloads_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = serverConfig.blockLocalNetworkDownloads,
-                        onCheckedChange = null,
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    )
                 }
             }
         }
@@ -759,14 +769,3 @@ internal fun builtinRequestPermissions(builtin: BuiltinStorageLocation?): List<S
         readMediaPermissions
     }
 }
-
-/** The grant button is disabled only when full access is already granted. */
-internal fun builtinGrantButtonEnabled(level: BuiltinAccessLevel?): Boolean = level != BuiltinAccessLevel.FULL
-
-@StringRes
-internal fun builtinGrantButtonLabelRes(accessLevel: BuiltinAccessLevel?): Int =
-    when (accessLevel) {
-        BuiltinAccessLevel.FULL -> R.string.storage_builtin_all_files_granted
-        BuiltinAccessLevel.PARTIAL -> R.string.storage_builtin_manage_access
-        else -> R.string.storage_builtin_grant_all_files
-    }

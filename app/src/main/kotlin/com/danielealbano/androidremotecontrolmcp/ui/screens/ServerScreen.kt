@@ -28,10 +28,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -123,7 +123,7 @@ fun ServerScreen(
     var showChannelNotConfiguredDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
+        LargeTopAppBar(
             title = { TopBarTitle(stringResource(R.string.tab_server)) },
             windowInsets = WindowInsets(0),
         )
@@ -132,7 +132,7 @@ fun ServerScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             // First when shown: it appears only after days of use, and either button hides it for good
             StarCardSection(
@@ -143,7 +143,7 @@ fun ServerScreen(
 
             if (!isAccessibilityEnabled) {
                 PermissionWarningCard(onClick = onNavigateToPermissions)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
             }
 
             if (!serverConfig.oauthEnabled && !serverConfig.bearerTokenEnabled) {

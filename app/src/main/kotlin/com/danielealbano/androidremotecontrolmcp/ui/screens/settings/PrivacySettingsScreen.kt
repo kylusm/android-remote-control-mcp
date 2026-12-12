@@ -15,12 +15,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,49 +95,56 @@ fun PrivacySettingsScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
         ) {
-            // 1. Master enable toggle
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth().toggleable(
-                        value = config.enabled,
-                        enabled = !downloadInProgress && !enableInProgress,
-                        role = Role.Switch,
-                        onValueChange = { requested ->
-                            if (requested) {
-                                viewModel.requestEnablePrivacyMode()
-                            } else {
-                                viewModel.disablePrivacyMode()
-                            }
-                        },
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
+            // 1. Master toggle and its live status belong together.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Text(
-                    text = stringResource(R.string.privacy_enable_label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = config.enabled,
-                    onCheckedChange = null,
-                    // Disabled through the WHOLE enable window (request -> download -> warm-up), not
-                    // just while DownloadState reports progress; stays usable during the benchmark,
-                    // which finishes and stores its result even if Privacy Mode is toggled off.
-                    enabled = !downloadInProgress && !enableInProgress,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth().toggleable(
+                                value = config.enabled,
+                                enabled = !downloadInProgress && !enableInProgress,
+                                role = Role.Switch,
+                                onValueChange = { requested ->
+                                    if (requested) {
+                                        viewModel.requestEnablePrivacyMode()
+                                    } else {
+                                        viewModel.disablePrivacyMode()
+                                    }
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.privacy_enable_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = config.enabled,
+                            onCheckedChange = null,
+                            // Disabled through the WHOLE enable window (request -> download -> warm-up), not
+                            // just while DownloadState reports progress; stays usable during the benchmark,
+                            // which finishes and stores its result even if Privacy Mode is toggled off.
+                            enabled = !downloadInProgress && !enableInProgress,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    PrivacyProgressSection(
+                        status = status,
+                        downloadState = downloadState,
+                        enableInProgress = enableInProgress,
+                        benchmarkRunning = benchmarkRunning,
+                        benchmarkEstimate = benchmarkEstimate,
+                    )
+                }
             }
-
-            Spacer(Modifier.height(8.dp))
-
-            // 2. Status + download / warm-up / benchmark progress
-            PrivacyProgressSection(
-                status = status,
-                downloadState = downloadState,
-                enableInProgress = enableInProgress,
-                benchmarkRunning = benchmarkRunning,
-                benchmarkEstimate = benchmarkEstimate,
-            )
 
             Spacer(Modifier.height(16.dp))
 
@@ -144,33 +153,41 @@ fun PrivacySettingsScreen(
                 text = stringResource(R.string.privacy_categories_header),
                 style = MaterialTheme.typography.titleSmall,
             )
-            PiiCategory.entries.forEach { category ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = config.isCategoryEnabled(category),
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    PiiCategory.entries.forEach { category ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .toggleable(
+                                        value = config.isCategoryEnabled(category),
+                                        enabled = config.enabled && !downloadInProgress && !enableInProgress,
+                                        role = Role.Switch,
+                                        onValueChange = { viewModel.updatePrivacyCategoryEnabled(category, it) },
+                                    ).padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(categoryLabel(category)),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = config.isCategoryEnabled(category),
+                                onCheckedChange = null,
+                                // Categories are only editable while Privacy Mode is ON and not mid-enable:
+                                // toggling them while disabled or during the download would silently change
+                                // what gets protected once the mode comes up.
                                 enabled = config.enabled && !downloadInProgress && !enableInProgress,
-                                role = Role.Switch,
-                                onValueChange = { viewModel.updatePrivacyCategoryEnabled(category, it) },
-                            ).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(categoryLabel(category)),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = config.isCategoryEnabled(category),
-                        onCheckedChange = null,
-                        // Categories are only editable while Privacy Mode is ON and not mid-enable:
-                        // toggling them while disabled or during the download would silently change
-                        // what gets protected once the mode comes up.
-                        enabled = config.enabled && !downloadInProgress && !enableInProgress,
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    )
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -181,37 +198,45 @@ fun PrivacySettingsScreen(
                 text = stringResource(R.string.privacy_mode_header),
                 style = MaterialTheme.typography.titleSmall,
             )
-            Column(Modifier.selectableGroup()) {
-                RedactionModeOption(
-                    label = stringResource(R.string.privacy_mode_pseudonymize),
-                    selected = config.redactionMode == RedactionMode.PSEUDONYMIZE,
-                    onSelect = { viewModel.updatePrivacyRedactionMode(RedactionMode.PSEUDONYMIZE) },
-                )
-                RedactionModeOption(
-                    label = stringResource(R.string.privacy_mode_redact),
-                    selected = config.redactionMode == RedactionMode.REDACT,
-                    onSelect = { viewModel.updatePrivacyRedactionMode(RedactionMode.REDACT) },
-                )
-            }
-
-            AnimatedVisibility(visible = config.redactionMode == RedactionMode.PSEUDONYMIZE) {
-                Column {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.privacy_format_header),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Column(Modifier.selectableGroup()) {
                         RedactionModeOption(
-                            label = stringResource(R.string.privacy_format_hashed),
-                            selected = config.placeholderFormat == PlaceholderFormat.HASHED,
-                            onSelect = { viewModel.updatePrivacyPlaceholderFormat(PlaceholderFormat.HASHED) },
+                            label = stringResource(R.string.privacy_mode_pseudonymize),
+                            selected = config.redactionMode == RedactionMode.PSEUDONYMIZE,
+                            onSelect = { viewModel.updatePrivacyRedactionMode(RedactionMode.PSEUDONYMIZE) },
                         )
                         RedactionModeOption(
-                            label = stringResource(R.string.privacy_format_numbered),
-                            selected = config.placeholderFormat == PlaceholderFormat.NUMBERED,
-                            onSelect = { viewModel.updatePrivacyPlaceholderFormat(PlaceholderFormat.NUMBERED) },
+                            label = stringResource(R.string.privacy_mode_redact),
+                            selected = config.redactionMode == RedactionMode.REDACT,
+                            onSelect = { viewModel.updatePrivacyRedactionMode(RedactionMode.REDACT) },
                         )
+                    }
+
+                    AnimatedVisibility(visible = config.redactionMode == RedactionMode.PSEUDONYMIZE) {
+                        Column {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.privacy_format_header),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Column(Modifier.selectableGroup()) {
+                                RedactionModeOption(
+                                    label = stringResource(R.string.privacy_format_hashed),
+                                    selected = config.placeholderFormat == PlaceholderFormat.HASHED,
+                                    onSelect = { viewModel.updatePrivacyPlaceholderFormat(PlaceholderFormat.HASHED) },
+                                )
+                                RedactionModeOption(
+                                    label = stringResource(R.string.privacy_format_numbered),
+                                    selected = config.placeholderFormat == PlaceholderFormat.NUMBERED,
+                                    onSelect = { viewModel.updatePrivacyPlaceholderFormat(PlaceholderFormat.NUMBERED) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -219,30 +244,42 @@ fun PrivacySettingsScreen(
             Spacer(Modifier.height(16.dp))
 
             // 6. Disclaimer
-            Text(
-                text = stringResource(R.string.privacy_disclaimer),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.privacy_shell_not_covered),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.privacy_contacts_disclosed),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.privacy_calls_disclosed),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.privacy_calendar_disclosed),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.privacy_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.privacy_shell_not_covered),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.privacy_contacts_disclosed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.privacy_calls_disclosed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.privacy_calendar_disclosed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -254,36 +291,44 @@ fun PrivacySettingsScreen(
 
 @Composable
 private fun DetectionRatesSection() {
-    Text(
-        text = stringResource(R.string.privacy_detection_rates_header),
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Spacer(Modifier.height(8.dp))
-    PiiCategory.entries
-        .map { category -> category to stringResource(categoryLabel(category)) }
-        .sortedBy { (_, label) -> label }
-        .forEach { (category, label) ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = MEASURED_DETECTION_RATES.getValue(category),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.privacy_detection_rates_header),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Spacer(Modifier.height(8.dp))
+            PiiCategory.entries
+                .map { category -> category to stringResource(categoryLabel(category)) }
+                .sortedBy { (_, label) -> label }
+                .forEach { (category, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = MEASURED_DETECTION_RATES.getValue(category),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.privacy_detection_rates_caption),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = stringResource(R.string.privacy_detection_rates_caption),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    }
 }
 
 @Composable
