@@ -100,7 +100,7 @@ fun AccessSettingsScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             if (!serverConfig.oauthEnabled && !serverConfig.bearerTokenEnabled) {
                 WarningCard(
@@ -251,6 +251,7 @@ private fun WarningCard(
     body: String,
 ) {
     Card(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
