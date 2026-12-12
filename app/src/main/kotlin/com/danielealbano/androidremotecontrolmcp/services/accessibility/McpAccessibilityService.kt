@@ -27,6 +27,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -365,7 +366,7 @@ class McpAccessibilityService : AccessibilityService() {
                                 )
                             screenshot.hardwareBuffer.close()
                             if (continuation.isActive) {
-                                continuation.resume(bitmap)
+                                resumeScreenshotBitmap(continuation, bitmap)
                             }
                         }
 
@@ -453,6 +454,17 @@ class McpAccessibilityService : AccessibilityService() {
             }
         }
     }
+}
+
+/**
+ * Delivers a screenshot bitmap to a cancellable caller and releases it when cancellation prevents delivery.
+ * The continuation owns the bitmap only after the suspend function successfully receives it.
+ */
+internal fun resumeScreenshotBitmap(
+    continuation: CancellableContinuation<Bitmap?>,
+    bitmap: Bitmap?,
+) {
+    continuation.resume(bitmap) { _, rejectedBitmap, _ -> rejectedBitmap?.recycle() }
 }
 
 internal fun formatToolName(toolName: String): String = toolName.replace('_', ' ').replaceFirstChar { it.uppercase() }
