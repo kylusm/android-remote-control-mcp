@@ -41,13 +41,19 @@ class McpAccessibilityServiceTest {
                 AccessibilityEvent.TYPE_VIEW_CLICKED,
                 AccessibilityEvent.TYPE_VIEW_FOCUSED,
                 AccessibilityEvent.TYPE_VIEW_SCROLLED,
-                AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED,
+                AccessibilityEvent.TYPE_VIEW_SELECTED,
                 AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             ],
         )
-        @DisplayName("unrelated event types do NOT trigger invalidation")
-        fun `unrelated event types do not trigger invalidation`(eventType: Int) {
-            assertFalse(triggersCacheInvalidation(eventType))
+        @DisplayName("discrete view interactions trigger debounced invalidation")
+        fun `view interaction events trigger invalidation`(eventType: Int) {
+            assertTrue(triggersCacheInvalidation(eventType))
+        }
+
+        @Test
+        @DisplayName("notification events do NOT trigger invalidation")
+        fun `notification events do not trigger invalidation`() {
+            assertFalse(triggersCacheInvalidation(AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED))
         }
     }
 
@@ -59,7 +65,7 @@ class McpAccessibilityServiceTest {
         fun `schedules on a triggering event`() {
             val debouncer = mockk<CacheInvalidationDebouncer>(relaxed = true)
 
-            scheduleCacheInvalidationIfNeeded(AccessibilityEvent.TYPE_WINDOWS_CHANGED, debouncer)
+            scheduleCacheInvalidationIfNeeded(AccessibilityEvent.TYPE_VIEW_CLICKED, debouncer)
 
             verify(exactly = 1) { debouncer.schedule() }
         }
