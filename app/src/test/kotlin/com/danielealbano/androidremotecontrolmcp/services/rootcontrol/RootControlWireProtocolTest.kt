@@ -62,6 +62,79 @@ class RootControlWireProtocolTest {
         }
     }
 
+
+    @Test
+    fun `decodes a successful response only for its matching operation`() {
+        val response = ByteArrayOutputStream()
+        DataOutputStream(response).apply {
+            writeByte(RootControlWireProtocol.VERSION)
+            writeByte(0)
+            writeByte(RootControlWireProtocol.Operation.TAP.code)
+            writeLong(1234L)
+        }
+
+        val payload =
+            RootControlWireProtocol.decodeResponse(
+                response.toByteArray(),
+                RootControlWireProtocol.Operation.TAP,
+            )
+
+        assertEquals(1234L, payload.readLong())
+        RootControlWireProtocol.requireNoTrailingBytes(payload)
+        assertThrows(IllegalArgumentException::class.java) {
+            RootControlWireProtocol.decodeResponse(
+                response.toByteArray(),
+                RootControlWireProtocol.Operation.SWIPE,
+            )
+        }
+    }
+
+    @Test
+    fun `surfaces typed agent error responses`() {
+        val message = "Input injection is unavailable"
+        val encodedMessage = message.toByteArray(Charsets.UTF_8)
+        val response = ByteArrayOutputStream()
+        DataOutputStream(response).apply {
+            writeByte(RootControlWireProtocol.VERSION)
+            writeByte(1)
+            writeByte(RootControlWireProtocol.Operation.TAP.code)
+            writeInt(encodedMessage.size)
+            write(encodedMessage)
+        }
+
+        val error =
+            assertThrows(RootControlAgentException::class.java) {
+                RootControlWireProtocol.decodeResponse(
+                    response.toByteArray(),
+                    RootControlWireProtocol.Operation.TAP,
+                )
+            }
+        assertEquals(message, error.message)
+    }
+
+    @Test
+    fun `rejects response frames with trailing payload after expected data is consumed`() {
+        val response = ByteArrayOutputStream()
+        DataOutputStream(response).apply {
+            writeByte(RootControlWireProtocol.VERSION)
+            writeByte(0)
+            writeByte(RootControlWireProtocol.Operation.TAP.code)
+            writeLong(1234L)
+            writeByte(99)
+        }
+
+        val payload =
+            RootControlWireProtocol.decodeResponse(
+                response.toByteArray(),
+                RootControlWireProtocol.Operation.TAP,
+            )
+        payload.readLong()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            RootControlWireProtocol.requireNoTrailingBytes(payload)
+        }
+    }
+
     @Test
     fun `rejects invalid frame lengths before reading payload`() {
         val tooLargeHeader = ByteArrayOutputStream().also {
