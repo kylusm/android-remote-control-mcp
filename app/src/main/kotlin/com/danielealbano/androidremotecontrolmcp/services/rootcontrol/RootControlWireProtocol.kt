@@ -58,20 +58,22 @@ internal object RootControlWireProtocol {
 
     fun actionRequest(action: RootInputAction): ByteArray =
         when (action) {
-            is RootInputAction.Tap ->
+            is RootInputAction.Tap -> {
                 request(Operation.TAP) {
                     writeDouble(action.x)
                     writeDouble(action.y)
                 }
+            }
 
-            is RootInputAction.LongPress ->
+            is RootInputAction.LongPress -> {
                 request(Operation.LONG_PRESS) {
                     writeDouble(action.x)
                     writeDouble(action.y)
                     writeLong(action.durationMs)
                 }
+            }
 
-            is RootInputAction.Swipe ->
+            is RootInputAction.Swipe -> {
                 request(Operation.SWIPE) {
                     writeDouble(action.fromX)
                     writeDouble(action.fromY)
@@ -79,20 +81,31 @@ internal object RootControlWireProtocol {
                     writeDouble(action.toY)
                     writeLong(action.durationMs)
                 }
+            }
 
-            is RootInputAction.TypeText ->
+            is RootInputAction.TypeText -> {
                 request(Operation.TYPE_TEXT) {
                     writeUtf8(action.text, MAX_TEXT_BYTES)
                 }
+            }
 
-            is RootInputAction.PressKey ->
+            is RootInputAction.PressKey -> {
                 request(Operation.PRESS_KEY) {
                     writeInt(action.keyCode)
                 }
+            }
 
-            RootInputAction.Back -> request(Operation.BACK)
-            RootInputAction.Home -> request(Operation.HOME)
-            RootInputAction.Recents -> request(Operation.RECENTS)
+            RootInputAction.Back -> {
+                request(Operation.BACK)
+            }
+
+            RootInputAction.Home -> {
+                request(Operation.HOME)
+            }
+
+            RootInputAction.Recents -> {
+                request(Operation.RECENTS)
+            }
         }
 
     /** Writes one complete length-prefixed frame. */
@@ -119,7 +132,9 @@ internal object RootControlWireProtocol {
                 throw e
             }
         require(size in 1..MAX_FRAME_BYTES) { "Invalid root-agent frame length: $size" }
-        return ByteArray(size).also { data.readFully(it) }
+        return ByteArray(size).also { frame ->
+            data.readFully(frame)
+        }
     }
 
     internal fun decodeResponse(
@@ -198,4 +213,6 @@ internal object RootControlWireProtocol {
     private const val MAX_ERROR_BYTES = 2048
 }
 
-internal class RootControlAgentException(message: String) : Exception(message)
+internal class RootControlAgentException(
+    message: String,
+) : Exception(message)
