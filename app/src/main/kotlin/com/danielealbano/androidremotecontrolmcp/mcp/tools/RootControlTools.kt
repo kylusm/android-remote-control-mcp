@@ -4,6 +4,7 @@ package com.danielealbano.androidremotecontrolmcp.mcp.tools
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig
 import com.danielealbano.androidremotecontrolmcp.mcp.McpToolException
 import com.danielealbano.androidremotecontrolmcp.services.mcp.RootControlToolDeps
 import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
@@ -32,17 +33,16 @@ private const val MIN_ROOT_SETTLE_TIMEOUT_MS = 100L
 private const val MAX_ROOT_SETTLE_TIMEOUT_MS = 15_000L
 
 /**
- * Registers the independent KernelSU visual-control tools.
+ * Registers independent KernelSU visual-control tools.
  *
- * These tools do not call AccessibilityService, the app's accessibility node cache, or ShellBackend.
- * root_connect is explicit so the KernelSU authorization prompt is never shown as a side effect of
- * an unrelated screen/action call.
+ * These tools do not call the app AccessibilityService, its node cache, or ShellBackend.
+ * Root authorization is requested only by the explicit root_connect tool.
  */
 fun registerRootControlTools(
     registrar: LoggedToolRegistrar,
     deps: RootControlToolDeps,
     toolNamePrefix: String,
-    perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+    perms: ToolPermissionsConfig,
 ) {
     if (perms.isToolEnabled(RootControlStatusTool.TOOL_NAME)) {
         RootControlStatusTool(deps.backend).register(registrar, toolNamePrefix)
@@ -56,6 +56,7 @@ fun registerRootControlTools(
     if (perms.isToolEnabled(RootGetScreenTool.TOOL_NAME)) {
         RootGetScreenTool(deps).register(registrar, toolNamePrefix)
     }
+
     RootControlActionTool(deps.backend).register(registrar, toolNamePrefix, perms)
     if (perms.isToolEnabled(RootControlBatchTool.TOOL_NAME)) {
         RootControlBatchTool(deps.backend).register(registrar, toolNamePrefix)
@@ -187,7 +188,7 @@ private class RootGetScreenTool(
         val includeHierarchy = McpToolUtils.optionalBoolean(arguments, PARAM_INCLUDE_HIERARCHY, false)
         val privacyConfig = deps.privacyModeManager.currentConfig()
 
-        // A hierarchy snapshot is required for screenshot privacy masking when Privacy Mode is enabled.
+        // Privacy Mode requires semantic nodes so sensitive regions can be masked before image encoding.
         val hierarchy =
             if (includeHierarchy || privacyConfig.enabled) {
                 deps.backend.captureUiHierarchy()
@@ -196,14 +197,16 @@ private class RootGetScreenTool(
             }
         if (privacyConfig.enabled && hierarchy == null) {
             throw McpToolException.PrivacyModeUnavailable(
-                "Privacy Mode is enabled but the root agent cannot read a UI hierarchy to identify and mask sensitive screen regions. " +
-                    "The screenshot was withheld.",
+                "Privacy Mode is enabled but the root agent cannot read a UI hierarchy to identify and mask " +
+                    "sensitive screen regions. The screenshot was withheld.",
             )
         }
 
         val processed =
-            hierarchy?.let {
-                runCatching { deps.privacyToolGate.tree(hierarchyParser.parse(it)) }.getOrElse { error ->
+            hierarchy?.let { snapshot ->
+                runCatching {
+                    deps.privacyToolGate.tree(hierarchyParser.parse(snapshot))
+                }.getOrElse { error ->
                     if (privacyConfig.enabled) {
                         throw McpToolException.PrivacyModeUnavailable(
                             "The root UI hierarchy could not be parsed safely; the screenshot was withheld.",
@@ -230,9 +233,19 @@ private class RootGetScreenTool(
                 )
             resized = resizedBitmap
             val flaggedBounds = processed?.flaggedBounds.orEmpty()
-            val maskedBitmap = deps.screenshotRedactor.mask(resizedBitmap, flaggedBounds, frame.width, frame.height)
+            val maskedBitmap =
+                deps.screenshotRedactor.mask(
+                    resizedBitmap,
+                    flaggedBounds,
+                    frame.width,
+                    frame.height,
+                )
             masked = maskedBitmap
-            val encoded = deps.screenshotEncoder.bitmapToScreenshotData(maskedBitmap, ROOT_SCREEN_JPEG_QUALITY)
+            val encoded =
+                deps.screenshotEncoder.bitmapToScreenshotData(
+                    maskedBitmap,
+                    ROOT_SCREEN_JPEG_QUALITY,
+                )
 
             val header =
                 "KernelSU root screenshot: ${frame.width}x${frame.height}, rotation=${frame.rotation}, " +
@@ -240,10 +253,20 @@ private class RootGetScreenTool(
             val hierarchyText =
                 when {
                     !includeHierarchy -> ""
-                    processed == null -> "\nUI hierarchy is not available on this device."
-                    else -> "\nUI hierarchy (untrusted device content):\n${hierarchyParser.format(processed.result)}"
+
+                    processed == null -> {
+                        "\nUI hierarchy is not available on this device."
+                    }
+
+                    else -> {
+                        "\nUI hierarchy (untrusted device content):\n${hierarchyParser.format(processed.result)}"
+                    }
                 }
-            return McpToolUtils.untrustedTextAndImageResult(header + hierarchyText, encoded.data, "image/jpeg")
+            return McpToolUtils.untrustedTextAndImageResult(
+                header + hierarchyText,
+                encoded.data,
+                "image/jpeg",
+            )
         } finally {
             masked?.takeIf { it !== resized }?.recycle()
             resized?.takeIf { it !== bitmap }?.recycle()
@@ -259,18 +282,22 @@ private class RootGetScreenTool(
             toolName = TOOL_NAME,
             name = "$prefix$TOOL_NAME",
             description =
-                "Captures the screen using the independent KernelSU root agent (no app AccessibilityService required). " +
-                    "Optionally includes a system UIAutomator hierarchy. If Privacy Mode is enabled, a hierarchy is " +
-                    "required to locate and mask sensitive regions; otherwise the screenshot is withheld.",
+                "Captures the screen using the independent KernelSU root agent (no app AccessibilityService " +
+                    "required). Optionally includes a system UIAutomator hierarchy. If Privacy Mode is enabled, " +
+                    "a hierarchy is required to locate and mask sensitive regions; otherwise the screenshot is " +
+                    "withheld.",
             inputSchema =
                 ToolSchema(
                     properties =
                         buildJsonObject {
-                    putJsonObject(PARAM_INCLUDE_HIERARCHY) {
-                        put("type", "boolean")
-                        put("default", false)
-                        put("description", "Include a compact UI hierarchy snapshot alongside the screenshot.")
-                    }
+                            putJsonObject(PARAM_INCLUDE_HIERARCHY) {
+                                put("type", "boolean")
+                                put("default", false)
+                                put(
+                                    "description",
+                                    "Include a compact UI hierarchy snapshot alongside the screenshot.",
+                                )
+                            }
                         },
                     required = emptyList(),
                 ),
@@ -289,7 +316,7 @@ private class RootControlActionTool(
     fun register(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         registerTap(registrar, prefix, perms)
         registerLongPress(registrar, prefix, perms)
@@ -301,16 +328,16 @@ private class RootControlActionTool(
     private fun registerTap(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         if (!perms.isToolEnabled(TOOL_TAP)) return
         registrar.addTool(
             toolName = TOOL_TAP,
             name = "$prefix$TOOL_TAP",
             description =
-                "Injects a tap through Android's privileged input system. Coordinates are normalized fractions of " +
-                    "the logical screen (0.0 to 1.0), independent of resolution and density. Does not use the app " +
-                    "AccessibilityService.",
+                "Injects a tap through Android's privileged input system. Coordinates are normalized fractions " +
+                    "of the logical screen (0.0 to 1.0), independent of resolution and density. Does not use the " +
+                    "app AccessibilityService.",
             inputSchema = coordinateSchema("Tap X", "Tap Y"),
         ) { request ->
             perform(
@@ -325,7 +352,7 @@ private class RootControlActionTool(
     private fun registerLongPress(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         if (!perms.isToolEnabled(TOOL_LONG_PRESS)) return
         registrar.addTool(
@@ -338,13 +365,13 @@ private class RootControlActionTool(
                 ToolSchema(
                     properties =
                         buildJsonObject {
-                    putCoordinateProperty("x", "Normalized X coordinate")
-                    putCoordinateProperty("y", "Normalized Y coordinate")
-                    putJsonObject("duration_ms") {
-                        put("type", "integer")
-                        put("default", 1000)
-                        put("description", "Press duration in milliseconds (300 to 10000)")
-                    }
+                            putCoordinateProperty("x", "Normalized X coordinate")
+                            putCoordinateProperty("y", "Normalized Y coordinate")
+                            putJsonObject("duration_ms") {
+                                put("type", "integer")
+                                put("default", 1000)
+                                put("description", "Press duration in milliseconds (300 to 10000)")
+                            }
                         },
                     required = listOf("x", "y"),
                 ),
@@ -363,7 +390,7 @@ private class RootControlActionTool(
     private fun registerSwipe(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         if (!perms.isToolEnabled(TOOL_SWIPE)) return
         registrar.addTool(
@@ -372,17 +399,19 @@ private class RootControlActionTool(
             description =
                 "Injects a swipe through Android's privileged input system. All coordinates are normalized " +
                     "fractions (0.0 to 1.0); duration_ms must be between 50 and 10000.",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
-                    putCoordinateProperty("from_x", "Normalized start X")
-                    putCoordinateProperty("from_y", "Normalized start Y")
-                    putCoordinateProperty("to_x", "Normalized end X")
-                    putCoordinateProperty("to_y", "Normalized end Y")
-                    putJsonObject("duration_ms") {
-                        put("type", "integer")
-                        put("default", 300)
-                        put("description", "Swipe duration in milliseconds (50 to 10000)")
-                    }
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            putCoordinateProperty("from_x", "Normalized start X")
+                            putCoordinateProperty("from_y", "Normalized start Y")
+                            putCoordinateProperty("to_x", "Normalized end X")
+                            putCoordinateProperty("to_y", "Normalized end Y")
+                            putJsonObject("duration_ms") {
+                                put("type", "integer")
+                                put("default", 300)
+                                put("description", "Swipe duration in milliseconds (50 to 10000)")
+                            }
                         },
                     required = listOf("from_x", "from_y", "to_x", "to_y"),
                 ),
@@ -403,7 +432,7 @@ private class RootControlActionTool(
     private fun registerTypeText(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         if (!perms.isToolEnabled(TOOL_TYPE_TEXT)) return
         registrar.addTool(
@@ -413,12 +442,14 @@ private class RootControlActionTool(
                 "Types text through Android's privileged key-event injection using the current virtual keyboard " +
                     "mapping. Text must be encodable by the active Android KeyCharacterMap; maximum length is " +
                     "16384 characters.",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
-                    putJsonObject("text") {
-                        put("type", "string")
-                        put("description", "Text to type")
-                    }
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            putJsonObject("text") {
+                                put("type", "string")
+                                put("description", "Text to type")
+                            }
                         },
                     required = listOf("text"),
                 ),
@@ -432,19 +463,21 @@ private class RootControlActionTool(
     private fun registerPressKey(
         registrar: LoggedToolRegistrar,
         prefix: String,
-        perms: com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig,
+        perms: ToolPermissionsConfig,
     ) {
         if (!perms.isToolEnabled(TOOL_PRESS_KEY)) return
         registrar.addTool(
             toolName = TOOL_PRESS_KEY,
             name = "$prefix$TOOL_PRESS_KEY",
             description = "Injects a key press by Android key code using the independent KernelSU input backend.",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
-                    putJsonObject("key_code") {
-                        put("type", "integer")
-                        put("description", "Android KeyEvent key code (0 to 1000)")
-                    }
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            putJsonObject("key_code") {
+                                put("type", "integer")
+                                put("description", "Android KeyEvent key code (0 to 1000)")
+                            }
                         },
                     required = listOf("key_code"),
                 ),
@@ -475,30 +508,39 @@ private class RootControlBatchTool(
 ) {
     suspend fun execute(arguments: JsonObject?): CallToolResult {
         requireReady(backend)
-        val values = arguments?.get("steps") as? JsonArray
-            ?: throw McpToolException.InvalidParams("Parameter 'steps' must be an array")
-        if (values.isEmpty()) throw McpToolException.InvalidParams("Parameter 'steps' must not be empty")
-        if (values.size > MAX_ROOT_BATCH_STEPS) {
-            throw McpToolException.InvalidParams("Parameter 'steps' must have at most $MAX_ROOT_BATCH_STEPS items")
+        val values =
+            arguments?.get("steps") as? JsonArray
+                ?: throw McpToolException.InvalidParams("Parameter 'steps' must be an array")
+        if (values.isEmpty()) {
+            throw McpToolException.InvalidParams("Parameter 'steps' must not be empty")
         }
-        val steps = values.mapIndexed { index, element ->
-            val obj =
-                runCatching { element.jsonObject }.getOrElse {
-                    throw McpToolException.InvalidParams("Step $index must be an object")
-                }
-            val action = parseAction(obj, index)
-            val settleTimeoutMs = McpToolUtils.optionalLong(obj, "settle_timeout_ms", ROOT_BATCH_DEFAULT_SETTLE_MS)
-            if (settleTimeoutMs !in MIN_ROOT_SETTLE_TIMEOUT_MS..MAX_ROOT_SETTLE_TIMEOUT_MS) {
-                throw McpToolException.InvalidParams(
-                    "Step $index settle_timeout_ms must be between $MIN_ROOT_SETTLE_TIMEOUT_MS and $MAX_ROOT_SETTLE_TIMEOUT_MS",
-                )
-            }
-            RootControlStep(
-                action = action,
-                waitForUiStable = McpToolUtils.optionalBoolean(obj, "wait_for_stable", true),
-                settleTimeoutMs = settleTimeoutMs,
+        if (values.size > MAX_ROOT_BATCH_STEPS) {
+            throw McpToolException.InvalidParams(
+                "Parameter 'steps' must have at most $MAX_ROOT_BATCH_STEPS items",
             )
         }
+
+        val steps =
+            values.mapIndexed { index, element ->
+                val obj =
+                    runCatching { element.jsonObject }.getOrElse {
+                        throw McpToolException.InvalidParams("Step $index must be an object")
+                    }
+                val action = parseAction(obj, index)
+                val settleTimeoutMs =
+                    McpToolUtils.optionalLong(obj, "settle_timeout_ms", ROOT_BATCH_DEFAULT_SETTLE_MS)
+                if (settleTimeoutMs !in MIN_ROOT_SETTLE_TIMEOUT_MS..MAX_ROOT_SETTLE_TIMEOUT_MS) {
+                    throw McpToolException.InvalidParams(
+                        "Step $index settle_timeout_ms must be between " +
+                            "$MIN_ROOT_SETTLE_TIMEOUT_MS and $MAX_ROOT_SETTLE_TIMEOUT_MS",
+                    )
+                }
+                RootControlStep(
+                    action = action,
+                    waitForUiStable = McpToolUtils.optionalBoolean(obj, "wait_for_stable", true),
+                    settleTimeoutMs = settleTimeoutMs,
+                )
+            }
         val stopOnFailure = McpToolUtils.optionalBoolean(arguments, "stop_on_failure", true)
         val result = backend.performBatch(steps, stopOnFailure)
         return McpToolUtils.untrustedTextResult(formatBatchResult(result))
@@ -515,51 +557,7 @@ private class RootControlBatchTool(
                 "Executes up to $MAX_ROOT_BATCH_STEPS typed root-control operations in one agent session. " +
                     "Each step can wait for screenshot-based UI stability before the next action; stop_on_failure " +
                     "defaults to true. Coordinates are normalized fractions (0.0 to 1.0).",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
-                    putJsonObject("steps") {
-                        put("type", "array")
-                        put("minItems", 1)
-                        put("maxItems", MAX_ROOT_BATCH_STEPS)
-                        put("description", "Ordered sequence of typed root-control actions")
-                        putJsonObject("items") {
-                            put("type", "object")
-                            putJsonObject("properties") {
-                                putJsonObject("type") {
-                                    put("type", "string")
-                                    put("enum", buildJsonArray {
-                                        add(JsonPrimitive("tap"))
-                                        add(JsonPrimitive("long_press"))
-                                        add(JsonPrimitive("swipe"))
-                                        add(JsonPrimitive("type_text"))
-                                        add(JsonPrimitive("press_key"))
-                                        add(JsonPrimitive("back"))
-                                        add(JsonPrimitive("home"))
-                                        add(JsonPrimitive("recents"))
-                                    })
-                                }
-                                putJsonObject("x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("from_x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("from_y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("to_x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("to_y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
-                                putJsonObject("duration_ms") { put("type", "integer") }
-                                putJsonObject("text") { put("type", "string") }
-                                putJsonObject("key_code") { put("type", "integer") }
-                                putJsonObject("wait_for_stable") { put("type", "boolean"); put("default", true) }
-                                putJsonObject("settle_timeout_ms") { put("type", "integer"); put("default", ROOT_BATCH_DEFAULT_SETTLE_MS) }
-                            }
-                            put("required", buildJsonArray { add(JsonPrimitive("type")) })
-                        }
-                    }
-                    putJsonObject("stop_on_failure") {
-                        put("type", "boolean")
-                        put("default", true)
-                    }
-                },
-                required = listOf("steps"),
-            ),
+            inputSchema = rootBatchSchema(),
         ) { request -> execute(request.arguments) }
     }
 
@@ -570,14 +568,22 @@ private class RootControlBatchTool(
         val type = McpToolUtils.requireString(args, "type")
         return try {
             when (type) {
-                "tap" -> RootInputAction.Tap(requireCoordinate(args, "x"), requireCoordinate(args, "y"))
-                "long_press" ->
+                "tap" -> {
+                    RootInputAction.Tap(
+                        requireCoordinate(args, "x"),
+                        requireCoordinate(args, "y"),
+                    )
+                }
+
+                "long_press" -> {
                     RootInputAction.LongPress(
                         requireCoordinate(args, "x"),
                         requireCoordinate(args, "y"),
                         McpToolUtils.optionalLong(args, "duration_ms", 1000L),
                     )
-                "swipe" ->
+                }
+
+                "swipe" -> {
                     RootInputAction.Swipe(
                         requireCoordinate(args, "from_x"),
                         requireCoordinate(args, "from_y"),
@@ -585,12 +591,31 @@ private class RootControlBatchTool(
                         requireCoordinate(args, "to_y"),
                         McpToolUtils.optionalLong(args, "duration_ms", 300L),
                     )
-                "type_text" -> RootInputAction.TypeText(McpToolUtils.requireString(args, "text"))
-                "press_key" -> RootInputAction.PressKey(McpToolUtils.requireInt(args, "key_code"))
-                "back" -> RootInputAction.Back
-                "home" -> RootInputAction.Home
-                "recents" -> RootInputAction.Recents
-                else -> throw McpToolException.InvalidParams("Unsupported action type '$type' in step $index")
+                }
+
+                "type_text" -> {
+                    RootInputAction.TypeText(McpToolUtils.requireString(args, "text"))
+                }
+
+                "press_key" -> {
+                    RootInputAction.PressKey(McpToolUtils.requireInt(args, "key_code"))
+                }
+
+                "back" -> {
+                    RootInputAction.Back
+                }
+
+                "home" -> {
+                    RootInputAction.Home
+                }
+
+                "recents" -> {
+                    RootInputAction.Recents
+                }
+
+                else -> {
+                    throw McpToolException.InvalidParams("Unsupported action type '$type' in step $index")
+                }
             }
         } catch (e: IllegalArgumentException) {
             throw McpToolException.InvalidParams("Invalid action in step $index: ${e.message}")
@@ -602,17 +627,105 @@ private class RootControlBatchTool(
     }
 }
 
+private fun rootBatchSchema(): ToolSchema =
+    ToolSchema(
+        properties =
+            buildJsonObject {
+                putJsonObject("steps") {
+                    put("type", "array")
+                    put("minItems", 1)
+                    put("maxItems", MAX_ROOT_BATCH_STEPS)
+                    put("description", "Ordered sequence of typed root-control actions")
+                    putJsonObject("items") {
+                        put("type", "object")
+                        putJsonObject("properties") {
+                            putJsonObject("type") {
+                                put("type", "string")
+                                put(
+                                    "enum",
+                                    buildJsonArray {
+                                        add(JsonPrimitive("tap"))
+                                        add(JsonPrimitive("long_press"))
+                                        add(JsonPrimitive("swipe"))
+                                        add(JsonPrimitive("type_text"))
+                                        add(JsonPrimitive("press_key"))
+                                        add(JsonPrimitive("back"))
+                                        add(JsonPrimitive("home"))
+                                        add(JsonPrimitive("recents"))
+                                    },
+                                )
+                            }
+                            putCoordinateSchema("x")
+                            putCoordinateSchema("y")
+                            putCoordinateSchema("from_x")
+                            putCoordinateSchema("from_y")
+                            putCoordinateSchema("to_x")
+                            putCoordinateSchema("to_y")
+                            putJsonObject("duration_ms") {
+                                put("type", "integer")
+                            }
+                            putJsonObject("text") {
+                                put("type", "string")
+                            }
+                            putJsonObject("key_code") {
+                                put("type", "integer")
+                            }
+                            putJsonObject("wait_for_stable") {
+                                put("type", "boolean")
+                                put("default", true)
+                            }
+                            putJsonObject("settle_timeout_ms") {
+                                put("type", "integer")
+                                put("default", ROOT_BATCH_DEFAULT_SETTLE_MS)
+                            }
+                        }
+                        put(
+                            "required",
+                            buildJsonArray {
+                                add(JsonPrimitive("type"))
+                            },
+                        )
+                    }
+                }
+                putJsonObject("stop_on_failure") {
+                    put("type", "boolean")
+                    put("default", true)
+                }
+            },
+        required = listOf("steps"),
+    )
+
+private fun kotlinx.serialization.json.JsonObjectBuilder.putCoordinateSchema(name: String) {
+    putJsonObject(name) {
+        put("type", "number")
+        put("minimum", 0.0)
+        put("maximum", 1.0)
+    }
+}
+
 private suspend fun requireReady(backend: RootControlBackend): RootControlStatus.Ready =
     when (val status = runCatching { backend.status() }.getOrNull()) {
-        is RootControlStatus.Ready -> status
-        RootControlStatus.NotConnected ->
-            throw McpToolException.PermissionDenied("KernelSU root-control agent is not connected; call the root_connect tool first.")
-        RootControlStatus.RootPermissionNotGranted ->
+        is RootControlStatus.Ready -> {
+            status
+        }
+
+        RootControlStatus.NotConnected -> {
+            throw McpToolException.PermissionDenied(
+                "KernelSU root-control agent is not connected; call the root_connect tool first.",
+            )
+        }
+
+        RootControlStatus.RootPermissionNotGranted -> {
             throw McpToolException.PermissionDenied("KernelSU root permission has not been granted to this app.")
-        is RootControlStatus.Unavailable ->
+        }
+
+        is RootControlStatus.Unavailable -> {
             throw McpToolException.ActionFailed("KernelSU root-control agent unavailable: ${status.reason}")
-        null ->
+        }
+
+        null -> {
             throw McpToolException.PermissionDenied("Could not read KernelSU root-control status")
+        }
     }
 
 private fun requireCoordinate(
@@ -631,10 +744,11 @@ private fun coordinateSchema(
     yDescription: String,
 ): ToolSchema =
     ToolSchema(
-        properties = buildJsonObject {
-            putCoordinateProperty("x", xDescription)
-            putCoordinateProperty("y", yDescription)
-        },
+        properties =
+            buildJsonObject {
+                putCoordinateProperty("x", xDescription)
+                putCoordinateProperty("y", yDescription)
+            },
         required = listOf("x", "y"),
     )
 
@@ -650,7 +764,11 @@ private fun kotlinx.serialization.json.JsonObjectBuilder.putCoordinateProperty(
     }
 }
 
-private fun emptySchema(): ToolSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList())
+private fun emptySchema(): ToolSchema =
+    ToolSchema(
+        properties = buildJsonObject {},
+        required = emptyList(),
+    )
 
 private fun formatStepResult(result: RootControlStepResult): String =
     buildString {
@@ -661,9 +779,12 @@ private fun formatStepResult(result: RootControlStepResult): String =
 
 private fun formatBatchResult(result: RootControlBatchResult): String =
     buildString {
-        append("root batch succeeded=${result.succeeded}, steps=${result.steps.size}, stopped_after_failure=${result.stoppedAfterFailure}")
+        append(
+            "root batch succeeded=${result.succeeded}, steps=${result.steps.size}, " +
+                "stopped_after_failure=${result.stoppedAfterFailure}",
+        )
         result.steps.forEach { step ->
-            append("\n")
+            append('\n')
             append(formatStepResult(step))
         }
     }
