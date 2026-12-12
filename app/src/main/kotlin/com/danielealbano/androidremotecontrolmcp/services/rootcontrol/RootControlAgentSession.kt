@@ -82,6 +82,8 @@ class RootControlAgentSession internal constructor(
         }
     }
 
+    internal fun isAlive(): Boolean = process.isAlive
+
     suspend fun request(body: ByteArray): ByteArray =
         withContext(Dispatchers.IO) {
             requestMutex.withLock {
