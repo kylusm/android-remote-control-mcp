@@ -27,6 +27,10 @@ import com.danielealbano.androidremotecontrolmcp.services.sharing.SharedContentI
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShellCommandAuthorizer
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShellProcessManager
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShellScratchDirectory
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
+import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenshotEncoder
+import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenshotRedactor
+import com.danielealbano.androidremotecontrolmcp.privacy.PrivacyModeManager
 import com.danielealbano.androidremotecontrolmcp.services.storage.FileOperationProvider
 import com.danielealbano.androidremotecontrolmcp.services.storage.StorageLocationProvider
 import javax.inject.Inject
@@ -93,4 +97,16 @@ class ShellToolDeps
         val authorizer: ShellCommandAuthorizer,
         val settingsRepository: SettingsRepository,
         val scratchDirectory: ShellScratchDirectory,
+    )
+
+
+/** Independent KernelSU-backed visual-control capability and the privacy components it must honor. */
+class RootControlToolDeps
+    @Inject
+    constructor(
+        val backend: RootControlBackend,
+        val privacyModeManager: PrivacyModeManager,
+        val privacyToolGate: PrivacyToolGate,
+        val screenshotEncoder: ScreenshotEncoder,
+        val screenshotRedactor: ScreenshotRedactor,
     )
