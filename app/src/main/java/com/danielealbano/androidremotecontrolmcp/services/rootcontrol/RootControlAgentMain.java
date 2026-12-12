@@ -1,7 +1,5 @@
 package com.danielealbano.androidremotecontrolmcp.services.rootcontrol;
 
-import android.graphics.Point;
-import android.hardware.input.InputManagerGlobal;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.Display;
@@ -454,9 +452,7 @@ public final class RootControlAgentMain {
     }
 
     private byte[] errorResponse(int operation, String message) throws IOException {
-        return success(operation, out -> {
-            // Status byte is rewritten below to preserve one response encoder.
-        }).length == 0 ? new byte[0] : errorBody(operation, message);
+        return errorBody(operation, message);
     }
 
     private byte[] errorBody(int operation, String message) throws IOException {
