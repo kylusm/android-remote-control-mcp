@@ -84,21 +84,27 @@ class RootControlBackendTest {
 
     @Test
     fun `batch summary reports only complete successful sequences as succeeded`() {
-        val successful = RootControlBatchResult(
-            steps = listOf(
+        val successful =
+            RootControlBatchResult(
+                steps = listOf(
                 RootControlStepResult(0, true, 10, true),
                 RootControlStepResult(1, true, 12, false),
-            ),
-            stoppedAfterFailure = false,
-        )
-        val failed = RootControlBatchResult(
-            steps = listOf(
+                ),
+                stoppedAfterFailure = false,
+            )
+        val failed =
+            RootControlBatchResult(
+                steps = listOf(
                 RootControlStepResult(0, true, 10, true),
                 RootControlStepResult(1, false, 12, null, "input injection failed"),
-            ),
-            stoppedAfterFailure = true,
-        )
-        val empty = RootControlBatchResult(emptyList(), stoppedAfterFailure = false)
+                ),
+                stoppedAfterFailure = true,
+            )
+        val empty =
+            RootControlBatchResult(
+                emptyList(),
+                stoppedAfterFailure = false,
+            )
 
         assertTrue(successful.succeeded)
         assertFalse(failed.succeeded)
