@@ -104,6 +104,19 @@ class ConnectionInfoCardTest {
     }
 
     @Test
+    fun `connectionString supports a provider-specific local URL label`() {
+        val connectionString =
+            buildConnectionString(
+                serverUrl = "http://127.0.0.1:8080/mcp",
+                tunnelEndpoints = emptyList(),
+                bearerToken = "",
+                urlLabel = "Local MCP URL",
+            )
+
+        assertEquals("Local MCP URL: http://127.0.0.1:8080/mcp", connectionString)
+    }
+
+    @Test
     fun `connectionString format with tunnel`() {
         val connectionString =
             buildConnectionString(

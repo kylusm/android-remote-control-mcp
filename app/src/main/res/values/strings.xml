@@ -419,6 +419,7 @@
     <string name="connection_info_ip">IP Address</string>
     <string name="connection_info_port">Port</string>
     <string name="connection_info_url">URL</string>
+    <string name="connection_info_local_url">Local MCP URL</string>
     <string name="connection_info_token">Token</string>
     <string name="connection_info_copy_all">Copy All</string>
     <string name="connection_info_share">Share</string>

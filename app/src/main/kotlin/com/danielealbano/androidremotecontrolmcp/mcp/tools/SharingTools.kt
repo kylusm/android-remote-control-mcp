@@ -159,7 +159,9 @@ class GetSharedContentHandler(
                 }
             content +=
                 TextContent(
-                    text = "Image '$name' ${item.mimeType} (${item.sizeBytes} bytes) could not be decoded; $downloadMessage",
+                    text =
+                        "Image '$name' ${item.mimeType} (${item.sizeBytes} bytes) " +
+                            "could not be decoded; $downloadMessage",
                 )
         }
     }

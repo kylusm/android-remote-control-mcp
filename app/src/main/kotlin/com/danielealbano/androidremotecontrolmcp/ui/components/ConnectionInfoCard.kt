@@ -159,9 +159,10 @@ internal fun buildConnectionString(
     serverUrl: String?,
     tunnelEndpoints: List<TunnelEndpoint>,
     bearerToken: String,
+    urlLabel: String = "URL",
 ): String =
     buildList {
-        serverUrl?.let { add("URL: $it") }
+        serverUrl?.let { add("$urlLabel: $it") }
         tunnelEndpoints.forEach { add("Tunnel: ${it.url}/mcp") }
         if (bearerToken.isNotEmpty()) {
             add("Bearer Token: $bearerToken")
@@ -202,6 +203,10 @@ fun ConnectionInfoCard(
     val ipLabel = stringResource(R.string.connection_info_ip)
     val portLabel = stringResource(R.string.connection_info_port)
     val urlLabel = stringResource(R.string.connection_info_url)
+    val localMcpUrlLabel = stringResource(R.string.connection_info_local_url)
+    val isOpenAiSecureTunnel =
+        (rowContent as? TunnelRowContent.Connected)?.providerType == TunnelProviderType.OPENAI_SECURE
+    val connectionUrlLabel = if (isOpenAiSecureTunnel) localMcpUrlLabel else urlLabel
     val publicUrlLabel = stringResource(R.string.remote_access_public_url_label)
     val tunnelRowLabel =
         if ((rowContent as? TunnelRowContent.Connected)?.providerType == TunnelProviderType.OPENAI_SECURE) {
@@ -215,7 +220,7 @@ fun ConnectionInfoCard(
         buildList {
             add(ipLabel)
             add(portLabel)
-            add(urlLabel)
+            add(connectionUrlLabel)
             if (rowContent != null) add(tunnelRowLabel)
             if (bearerToken.isNotEmpty()) add(tokenLabel)
         }
@@ -245,7 +250,7 @@ fun ConnectionInfoCard(
             ConnectionInfoRow(label = portLabel, labelWidth = labelColumnWidth) {
                 Text(text = port.toString(), style = MaterialTheme.typography.bodyMedium)
             }
-            ConnectionInfoRow(label = urlLabel, labelWidth = labelColumnWidth) {
+            ConnectionInfoRow(label = connectionUrlLabel, labelWidth = labelColumnWidth) {
                 Text(text = serverUrl.orEmpty(), style = MaterialTheme.typography.bodyMedium)
             }
             if (rowContent != null) {
@@ -291,6 +296,7 @@ fun ConnectionInfoCard(
                     serverUrl = serverUrl,
                     tunnelEndpoints = (rowContent as? TunnelRowContent.Connected)?.endpoints ?: emptyList(),
                     bearerToken = bearerToken,
+                    urlLabel = connectionUrlLabel,
                 )
             Row(
                 modifier = Modifier.align(Alignment.End),
