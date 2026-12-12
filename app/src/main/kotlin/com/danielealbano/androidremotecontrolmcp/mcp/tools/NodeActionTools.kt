@@ -79,7 +79,7 @@ class FindNodesTool
             val findBy =
                 mapFindBy(byStr)
                     ?: throw McpToolException.InvalidParams(
-                        "Invalid 'by' value: '$byStr'. Must be one of: text, content_desc, resource_id, class_name",
+                        "Invalid 'by' value: '$byStr'. Must be one of: text, content_desc, resource_id, class_name, hint_text, labeled_by",
                     )
 
             // Get fresh multi-window accessibility snapshot
@@ -119,7 +119,7 @@ class FindNodesTool
                 name = "$toolNamePrefix$TOOL_NAME",
                 description =
                     "Find UI nodes matching the specified criteria " +
-                        "(text, content_desc, resource_id, class_name). Each node lists the labels of its " +
+                        "(text, content_desc, resource_id, class_name, hint_text, labeled_by). Each node lists the labels of its " +
                         "accessibility actions in 'actions'; perform one with ${toolNamePrefix}perform_node_action.",
                 inputSchema =
                     ToolSchema(
@@ -134,6 +134,8 @@ class FindNodesTool
                                             add(JsonPrimitive("content_desc"))
                                             add(JsonPrimitive("resource_id"))
                                             add(JsonPrimitive("class_name"))
+                                            add(JsonPrimitive("hint_text"))
+                                            add(JsonPrimitive("labeled_by"))
                                         },
                                     )
                                     put("description", "Search criteria type")
@@ -1040,6 +1042,8 @@ internal fun mapFindBy(by: String): FindBy? =
         "content_desc" -> FindBy.CONTENT_DESC
         "resource_id" -> FindBy.RESOURCE_ID
         "class_name" -> FindBy.CLASS_NAME
+        "hint_text" -> FindBy.HINT_TEXT
+        "labeled_by" -> FindBy.LABELED_BY_TEXT
         else -> null
     }
 
