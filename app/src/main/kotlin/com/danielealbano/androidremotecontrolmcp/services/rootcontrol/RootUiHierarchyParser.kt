@@ -197,6 +197,7 @@ internal class RootUiHierarchyParser {
     private companion object {
         const val NODE_TAG = "node"
         const val ATTR_CLASS = "class"
+        const val ATTR_PACKAGE = "package"
         const val ATTR_TEXT = "text"
         const val ATTR_CONTENT_DESC = "content-desc"
         const val ATTR_RESOURCE_ID = "resource-id"
