@@ -308,7 +308,12 @@ class McpAccessibilityService : AccessibilityService() {
             serviceInfo?.apply {
                 eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                     AccessibilityEvent.TYPE_WINDOWS_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                    AccessibilityEvent.TYPE_VIEW_CLICKED or
+                    AccessibilityEvent.TYPE_VIEW_FOCUSED or
+                    AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                    AccessibilityEvent.TYPE_VIEW_SELECTED or
+                    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
                 feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
                 flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
                     AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
@@ -453,19 +458,24 @@ class McpAccessibilityService : AccessibilityService() {
 internal fun formatToolName(toolName: String): String = toolName.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
 /**
- * Returns true if [eventType] is a structural window change after which cached node bounds may be
- * stale and the node cache should be invalidated: [AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED]
- * (rotation, activity/dialog transition) and [AccessibilityEvent.TYPE_WINDOWS_CHANGED]
- * (soft-keyboard show/hide, window add/remove).
+ * Returns true if [eventType] can make cached node identities or actionable state stale:
+ * structural window changes, or discrete view interactions such as click, scroll, focus, selection
+ * and text edits. These events are debounced so a burst of related changes produces one invalidation.
  *
  * Deliberately EXCLUDES [AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED], which fires far too
- * frequently (e.g. live text, progress bars) to drive cache invalidation without thrashing.
+ * frequently (e.g. live text, progress bars and layout churn) to drive cache invalidation without
+ * thrashing.
  *
  * Top-level and `internal` so the decision can be unit-tested without instantiating the service.
  */
 internal fun triggersCacheInvalidation(eventType: Int): Boolean =
     eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-        eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+        eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
+        eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
+        eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
+        eventType == AccessibilityEvent.TYPE_VIEW_SELECTED ||
+        eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
 
 /**
  * Schedules a debounced cache invalidation iff [eventType] is a structural window change (see
