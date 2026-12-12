@@ -71,8 +71,10 @@ class RootControlBackendImpl
                     val flags = payload.readInt()
                     RootControlWireProtocol.requireNoTrailingBytes(payload)
 
-                    if (rootUid != ROOT_UID) {
-                        throw RootControlAgentException("The privileged agent did not start as root (uid=$rootUid)")
+                    if (rootUid != ROOT_UID && rootUid != ANDROID_SHELL_UID) {
+                        throw RootControlAgentException(
+                            "The privileged agent started with an unsupported uid=$rootUid (expected root 0 or shell 2000)",
+                        )
                     }
 
                     val capabilities =
@@ -105,7 +107,7 @@ class RootControlBackendImpl
                 } catch (e: Exception) {
                     withContext(Dispatchers.IO) { candidate.close() }
                     currentStatus =
-                        if (e is RootControlAgentException && e.message?.contains("uid=") == true) {
+                        if (e is RootControlAgentException && e.message?.contains("unsupported uid=") == true) {
                             RootControlStatus.RootPermissionNotGranted
                         } else {
                             RootControlStatus.Unavailable(e.message ?: "Could not start the root control agent")
@@ -344,6 +346,7 @@ class RootControlBackendImpl
 
         private companion object {
             const val ROOT_UID = 0
+            const val ANDROID_SHELL_UID = 2000
             const val ROOT_CONTROL_BATCH_ENABLED = true
             const val ROOT_CONTROL_STABILITY_ENABLED = true
         }
