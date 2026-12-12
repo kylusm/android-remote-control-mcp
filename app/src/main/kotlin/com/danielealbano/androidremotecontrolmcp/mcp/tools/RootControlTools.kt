@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.danielealbano.androidremotecontrolmcp.mcp.McpToolException
 import com.danielealbano.androidremotecontrolmcp.services.mcp.RootControlToolDeps
-import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlAction
 import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBatchResult
 import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlStatus
@@ -21,9 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -463,8 +460,41 @@ private class RootControlBatchTool(
                     "defaults to true. Coordinates are normalized fractions (0.0 to 1.0).",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
-                    putJsonArray("steps") {
-                        // The schema describes the supported step object shape; the parser validates each action.
+                    putJsonObject("steps") {
+                        put("type", "array")
+                        put("minItems", 1)
+                        put("maxItems", MAX_ROOT_BATCH_STEPS)
+                        put("description", "Ordered sequence of typed root-control actions")
+                        putJsonObject("items") {
+                            put("type", "object")
+                            putJsonObject("properties") {
+                                putJsonObject("type") {
+                                    put("type", "string")
+                                    put("enum", buildJsonArray {
+                                        add(JsonPrimitive("tap"))
+                                        add(JsonPrimitive("long_press"))
+                                        add(JsonPrimitive("swipe"))
+                                        add(JsonPrimitive("type_text"))
+                                        add(JsonPrimitive("press_key"))
+                                        add(JsonPrimitive("back"))
+                                        add(JsonPrimitive("home"))
+                                        add(JsonPrimitive("recents"))
+                                    })
+                                }
+                                putJsonObject("x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("from_x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("from_y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("to_x") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("to_y") { put("type", "number"); put("minimum", 0.0); put("maximum", 1.0) }
+                                putJsonObject("duration_ms") { put("type", "integer") }
+                                putJsonObject("text") { put("type", "string") }
+                                putJsonObject("key_code") { put("type", "integer") }
+                                putJsonObject("wait_for_stable") { put("type", "boolean"); put("default", true) }
+                                putJsonObject("settle_timeout_ms") { put("type", "integer"); put("default", ROOT_BATCH_DEFAULT_SETTLE_MS) }
+                            }
+                            put("required", buildJsonArray { add(JsonPrimitive("type")) })
+                        }
                     }
                     putJsonObject("stop_on_failure") {
                         put("type", "boolean")
@@ -515,8 +545,8 @@ private class RootControlBatchTool(
     }
 }
 
-private fun requireReady(backend: RootControlBackend): RootControlStatus.Ready =
-    when (val status = runCatching { kotlinx.coroutines.runBlocking { backend.status() } }.getOrNull()) {
+private suspend fun requireReady(backend: RootControlBackend): RootControlStatus.Ready =
+    when (val status = runCatching { backend.status() }.getOrNull()) {
         is RootControlStatus.Ready -> status
         RootControlStatus.NotConnected ->
             throw McpToolException.PermissionDenied("KernelSU root-control agent is not connected; call android_root_connect first.")
