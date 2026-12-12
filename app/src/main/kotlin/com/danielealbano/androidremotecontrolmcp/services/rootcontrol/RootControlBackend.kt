@@ -23,8 +23,8 @@ sealed interface RootControlStatus {
     data object RootPermissionNotGranted : RootControlStatus
 
     data class Ready(
-        val moduleVersion: String,
         val agentVersion: String,
+        val rootUid: Int,
         val capabilities: Set<RootControlCapability>,
     ) : RootControlStatus
 
