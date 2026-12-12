@@ -68,8 +68,6 @@ import com.danielealbano.androidremotecontrolmcp.privacy.detectors.PhoneDetector
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.NerCache
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.NerEngine
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.PiiModelInference
-import com.danielealbano.androidremotecontrolmcp.services.mcp.RootControlToolDeps
-import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityNodeCache
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityNodeData
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityServiceProvider
@@ -95,7 +93,9 @@ import com.danielealbano.androidremotecontrolmcp.services.mcp.CalendarToolDeps
 import com.danielealbano.androidremotecontrolmcp.services.mcp.CallsToolDeps
 import com.danielealbano.androidremotecontrolmcp.services.mcp.ContactsToolDeps
 import com.danielealbano.androidremotecontrolmcp.services.mcp.PrivacyToolDeps
+import com.danielealbano.androidremotecontrolmcp.services.mcp.RootControlToolDeps
 import com.danielealbano.androidremotecontrolmcp.services.notifications.NotificationProvider
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.NodeImageCropper
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenCaptureProvider
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenshotAnnotator
