@@ -1,13 +1,13 @@
 package com.danielealbano.androidremotecontrolmcp.services.rootcontrol
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 
 class RootControlWireProtocolTest {
     @Test
@@ -57,11 +57,15 @@ class RootControlWireProtocolTest {
         assertThrows(IllegalArgumentException::class.java) {
             RootControlWireProtocol.decodeOperation(byteArrayOf(RootControlWireProtocol.VERSION.toByte(), 99))
         }
+        val unsupportedVersionRequest =
+            byteArrayOf(
+                99,
+                RootControlWireProtocol.Operation.HELLO.code.toByte(),
+            )
         assertThrows(IllegalArgumentException::class.java) {
-            RootControlWireProtocol.decodeOperation(byteArrayOf(99, RootControlWireProtocol.Operation.HELLO.code.toByte()))
+            RootControlWireProtocol.decodeOperation(unsupportedVersionRequest)
         }
     }
-
 
     @Test
     fun `decodes a successful response only for its matching operation`() {
@@ -137,9 +141,10 @@ class RootControlWireProtocolTest {
 
     @Test
     fun `rejects invalid frame lengths before reading payload`() {
-        val tooLargeHeader = ByteArrayOutputStream().also {
-            DataOutputStream(it).writeInt(RootControlWireProtocol.MAX_FRAME_BYTES + 1)
-        }
+        val tooLargeHeader =
+            ByteArrayOutputStream().also {
+                DataOutputStream(it).writeInt(RootControlWireProtocol.MAX_FRAME_BYTES + 1)
+            }
 
         assertThrows(IllegalArgumentException::class.java) {
             RootControlWireProtocol.readFrame(ByteArrayInputStream(tooLargeHeader.toByteArray()))
