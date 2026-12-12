@@ -252,7 +252,9 @@ private class RootGetScreenTool(
                     "captured_elapsed_ms=${frame.capturedAtElapsedRealtimeMs}; agent=${ready.agentVersion}"
             val hierarchyText =
                 when {
-                    !includeHierarchy -> ""
+                    !includeHierarchy -> {
+                        ""
+                    }
 
                     processed == null -> {
                         "\nUI hierarchy is not available on this device."
