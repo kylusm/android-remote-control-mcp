@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig
 import com.danielealbano.androidremotecontrolmcp.mcp.McpToolException
 import com.danielealbano.androidremotecontrolmcp.privacy.PlaceholderSubstitutor
@@ -464,6 +465,18 @@ private fun rawNodeMatchesRecursive(
             FindBy.CONTENT_DESC -> node.contentDescription?.toString()
             FindBy.RESOURCE_ID -> node.viewIdResourceName
             FindBy.CLASS_NAME -> node.className?.toString()
+            FindBy.HINT_TEXT -> node.hintText?.toString()
+            FindBy.LABELED_BY_TEXT ->
+                runCatching {
+                    AccessibilityNodeInfoCompat
+                        .wrap(node)
+                        .labeledByList
+                        .firstOrNull()
+                        ?.unwrap()
+                        ?.let { label ->
+                            label.text?.toString() ?: label.contentDescription?.toString()
+                        }
+                }.getOrNull()
         }
 
     if (nodeValue != null && nodeValue.contains(value, ignoreCase = true)) {
