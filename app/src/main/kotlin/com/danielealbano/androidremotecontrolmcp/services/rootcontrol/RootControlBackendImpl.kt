@@ -223,9 +223,11 @@ class RootControlBackendImpl
                             succeeded = settled?.stable ?: true,
                             durationMs = durationMs,
                             screenChanged = settled?.changed,
-                            error = settled?.takeUnless { it.stable }?.let {
-                                "The action was accepted, but the screen did not settle within ${step.settleTimeoutMs} ms"
-                            },
+                            error =
+                                settled?.takeUnless { it.stable }?.let {
+                                    "The action was accepted, but the screen did not settle within " +
+                                        "${step.settleTimeoutMs} ms"
+                                },
                         )
                     results += result
                     if (!result.succeeded && stopOnFailure) {
