@@ -3,10 +3,12 @@ package com.danielealbano.androidremotecontrolmcp.services.rootcontrol
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -84,37 +86,69 @@ class RootControlAgentSession internal constructor(
 
     internal fun isAlive(): Boolean = process.isAlive
 
-    suspend fun request(body: ByteArray): ByteArray =
-        withContext(Dispatchers.IO) {
-            requestMutex.withLock {
-                check(process.isAlive) { "KernelSU root agent is not running" }
-                RootControlWireProtocol.writeFrame(output, body)
-                try {
-                    RootControlWireProtocol.readFrame(input)
-                } catch (e: IOException) {
-                    throw IOException("KernelSU root agent connection was lost: ${e.message}", e)
+    suspend fun request(body: ByteArray): ByteArray {
+        return try {
+            withTimeout(requestTimeoutMs(body)) {
+                withContext(Dispatchers.IO) {
+                    requestMutex.withLock {
+                        check(process.isAlive) { "KernelSU root agent is not running" }
+                        RootControlWireProtocol.writeFrame(output, body)
+                        try {
+                            RootControlWireProtocol.readFrame(input)
+                        } catch (e: IOException) {
+                            throw IOException("KernelSU root agent connection was lost: ${e.message}", e)
+                        }
+                    }
                 }
             }
+        } catch (e: CancellationException) {
+            abort()
+            throw e
         }
+    }
 
     override fun close() {
-        runCatching {
-            if (process.isAlive) {
+        if (process.isAlive) {
+            runCatching {
                 RootControlWireProtocol.writeFrame(output, RootControlWireProtocol.shutdownRequest())
-                runCatching { RootControlWireProtocol.readFrame(input) }
             }
         }
-        runCatching { input.close() }
         runCatching { output.close() }
         runCatching { process.waitFor(AGENT_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
-        if (process.isAlive) {
-            process.destroy()
-            if (!process.waitFor(AGENT_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)) process.destroyForcibly()
+        if (process.isAlive) process.destroy()
+        if (process.isAlive && !process.waitFor(AGENT_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly()
+        }
+        runCatching { input.close() }
+    }
+
+    private fun abort() {
+        process.destroyForcibly()
+        runCatching { input.close() }
+        runCatching { output.close() }
+    }
+
+    private fun requestTimeoutMs(body: ByteArray): Long {
+        require(body.size >= 2) { "Root-agent request is missing its operation code" }
+        return when (body[1].toInt() and 0xFF) {
+            RootControlWireProtocol.Operation.HELLO.code -> ROOT_AUTHORIZATION_TIMEOUT_MS
+            RootControlWireProtocol.Operation.CAPTURE_SCREEN.code -> SCREEN_CAPTURE_TIMEOUT_MS
+            RootControlWireProtocol.Operation.CAPTURE_UI_HIERARCHY.code -> HIERARCHY_CAPTURE_TIMEOUT_MS
+            RootControlWireProtocol.Operation.LONG_PRESS.code,
+            RootControlWireProtocol.Operation.SWIPE.code -> MAX_GESTURE_TIMEOUT_MS
+            RootControlWireProtocol.Operation.TYPE_TEXT.code -> TEXT_INPUT_TIMEOUT_MS
+            else -> DEFAULT_ACTION_TIMEOUT_MS
         }
     }
 
     companion object {
         private const val MAX_LOG_LINE_CHARS = 1000
         private const val AGENT_STOP_TIMEOUT_MS = 1500L
+        private const val ROOT_AUTHORIZATION_TIMEOUT_MS = 65_000L
+        private const val SCREEN_CAPTURE_TIMEOUT_MS = 12_000L
+        private const val HIERARCHY_CAPTURE_TIMEOUT_MS = 18_000L
+        private const val MAX_GESTURE_TIMEOUT_MS = 16_000L
+        private const val TEXT_INPUT_TIMEOUT_MS = 30_000L
+        private const val DEFAULT_ACTION_TIMEOUT_MS = 5_000L
     }
 }
