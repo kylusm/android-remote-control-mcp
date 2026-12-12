@@ -69,6 +69,7 @@ internal sealed interface TunnelRowContent {
      */
     data class Connected(
         val endpoints: List<TunnelEndpoint>,
+        val providerType: TunnelProviderType,
     ) : TunnelRowContent
 
     /** Tunnel failed — show the error message in red. */
@@ -116,7 +117,7 @@ internal fun tunnelRowContent(
 
 private fun tunnelStatusRowContent(tunnelStatus: TunnelStatus): TunnelRowContent =
     when (tunnelStatus) {
-        is TunnelStatus.Connected -> TunnelRowContent.Connected(tunnelStatus.endpoints)
+        is TunnelStatus.Connected -> TunnelRowContent.Connected(tunnelStatus.endpoints, tunnelStatus.providerType)
         is TunnelStatus.Error -> TunnelRowContent.Failed(tunnelStatus.message)
         TunnelStatus.Connecting, TunnelStatus.Disconnected -> TunnelRowContent.Loading
     }
@@ -202,6 +203,12 @@ fun ConnectionInfoCard(
     val portLabel = stringResource(R.string.connection_info_port)
     val urlLabel = stringResource(R.string.connection_info_url)
     val publicUrlLabel = stringResource(R.string.remote_access_public_url_label)
+    val tunnelRowLabel =
+        if ((rowContent as? TunnelRowContent.Connected)?.providerType == TunnelProviderType.OPENAI_SECURE) {
+            stringResource(R.string.remote_access_openai_tunnel_status_label)
+        } else {
+            publicUrlLabel
+        }
     val tokenLabel = stringResource(R.string.connection_info_token)
 
     val visibleLabels =
@@ -209,7 +216,7 @@ fun ConnectionInfoCard(
             add(ipLabel)
             add(portLabel)
             add(urlLabel)
-            if (rowContent != null) add(publicUrlLabel)
+            if (rowContent != null) add(tunnelRowLabel)
             if (bearerToken.isNotEmpty()) add(tokenLabel)
         }
     val labelColumnWidth: Dp =
@@ -242,7 +249,7 @@ fun ConnectionInfoCard(
                 Text(text = serverUrl.orEmpty(), style = MaterialTheme.typography.bodyMedium)
             }
             if (rowContent != null) {
-                ConnectionInfoRow(label = publicUrlLabel, labelWidth = labelColumnWidth) {
+                ConnectionInfoRow(label = tunnelRowLabel, labelWidth = labelColumnWidth) {
                     TunnelRowValue(
                         content = rowContent,
                         onCancelRenewal = onCancelRenewal,
@@ -333,7 +340,12 @@ private fun RowScope.TunnelRowValue(
 
         is TunnelRowContent.Connected -> {
             Column(modifier = Modifier.weight(1f)) {
-                if (content.endpoints.isEmpty()) {
+                if (content.providerType == TunnelProviderType.OPENAI_SECURE) {
+                    Text(
+                        text = stringResource(R.string.remote_access_openai_tunnel_connected_no_public_url),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else if (content.endpoints.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Warning,

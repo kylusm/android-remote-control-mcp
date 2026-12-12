@@ -5,6 +5,7 @@ import com.danielealbano.androidremotecontrolmcp.data.model.ServerStatus
 import com.danielealbano.androidremotecontrolmcp.data.model.TunnelEndpoint
 import com.danielealbano.androidremotecontrolmcp.data.model.TunnelProviderType.ARC_TUNNEL
 import com.danielealbano.androidremotecontrolmcp.data.model.TunnelProviderType.CLOUDFLARE
+import com.danielealbano.androidremotecontrolmcp.data.model.TunnelProviderType.OPENAI_SECURE
 import com.danielealbano.androidremotecontrolmcp.data.model.TunnelStatus
 import com.danielealbano.androidremotecontrolmcp.services.tunnel.arctunnel.ArcTunnelRenewalState
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -252,7 +253,7 @@ class ConnectionInfoCardTest {
                 serverStatus = running,
                 tunnelStatus = connected(url),
             )
-        assertEquals(TunnelRowContent.Connected(listOf(ep(url))), result)
+        assertEquals(TunnelRowContent.Connected(listOf(ep(url)), CLOUDFLARE), result)
     }
 
     @Test
@@ -271,6 +272,7 @@ class ConnectionInfoCardTest {
         assertEquals(
             TunnelRowContent.Connected(
                 listOf(ep("https://a.example.com"), ep("https://b.example.com", valid = false)),
+                CLOUDFLARE,
             ),
             result,
         )
@@ -288,7 +290,19 @@ class ConnectionInfoCardTest {
                         providerType = CLOUDFLARE,
                     ),
             )
-        assertEquals(TunnelRowContent.Connected(emptyList()), result)
+        assertEquals(TunnelRowContent.Connected(emptyList(), CLOUDFLARE), result)
+    }
+
+    @Test
+    fun `tunnelRowContent preserves OpenAI Secure when connected without public endpoints`() {
+        val result =
+            tunnelRowContent(
+                tunnelEnabled = true,
+                serverStatus = running,
+                tunnelStatus = TunnelStatus.Connected(emptyList(), OPENAI_SECURE),
+            )
+
+        assertEquals(TunnelRowContent.Connected(emptyList(), OPENAI_SECURE), result)
     }
 
     @Test
@@ -300,7 +314,7 @@ class ConnectionInfoCardTest {
                 serverStatus = ServerStatus.Starting,
                 tunnelStatus = connected(url),
             )
-        assertEquals(TunnelRowContent.Connected(listOf(ep(url))), result)
+        assertEquals(TunnelRowContent.Connected(listOf(ep(url)), CLOUDFLARE), result)
     }
 
     @Test
@@ -330,7 +344,7 @@ class ConnectionInfoCardTest {
                 bearerToken = "",
             )
 
-        assertEquals(TunnelRowContent.Connected(listOf(ep(url))), result)
+        assertEquals(TunnelRowContent.Connected(listOf(ep(url)), ARC_TUNNEL), result)
         assertEquals("URL: https://127.0.0.1:8080/mcp\nTunnel: $url/mcp", connectionString)
     }
 

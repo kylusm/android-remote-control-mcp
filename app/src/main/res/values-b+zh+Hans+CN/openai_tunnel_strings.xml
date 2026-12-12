@@ -12,4 +12,6 @@
     <string name="remote_access_openai_runtime_api_key_missing">尚未保存运行时 API 密钥</string>
     <string name="remote_access_openai_runtime_api_key_clear">清除已保存的密钥</string>
     <string name="remote_access_status_openai_tunnel_id">Tunnel ID：%1$s</string>
+    <string name="remote_access_openai_tunnel_status_label">隧道状态</string>
+    <string name="remote_access_openai_tunnel_connected_no_public_url">已连接（由 OpenAI 管理，无公开 URL）</string>
 </resources>
