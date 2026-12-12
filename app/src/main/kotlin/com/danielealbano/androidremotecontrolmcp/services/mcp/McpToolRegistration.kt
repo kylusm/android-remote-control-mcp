@@ -18,6 +18,7 @@ import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerIntentTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerLocationTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerNodeActionTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerNotificationTools
+import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerRootControlTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerScreenIntrospectionTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerSharingTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerShellTools
@@ -44,6 +45,7 @@ class McpToolRegistration
         private val device: DeviceToolDeps,
         private val inbox: InboxToolDeps,
         private val shell: ShellToolDeps,
+        private val rootControl: RootControlToolDeps,
         private val contacts: ContactsToolDeps,
         private val calls: CallsToolDeps,
         private val calendar: CalendarToolDeps,
@@ -69,6 +71,7 @@ class McpToolRegistration
                     toolUsageRecorder,
                 )
             registerAccessibilityToolBundle(registrar, toolNamePrefix, perms)
+            registerRootControlTools(registrar, rootControl, toolNamePrefix, perms)
             val d = device
             registerFileTools(registrar, d.storageLocationProvider, d.fileOperationProvider, toolNamePrefix, perms)
             registerAppManagementTools(registrar, d.appManager, privacy.privacyToolGate, toolNamePrefix, perms)
