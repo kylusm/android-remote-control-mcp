@@ -311,7 +311,8 @@ class ElementFinderTest {
         @Test
         @DisplayName("finds an editable control by its hint without exposing the hint in the result")
         fun findsElementByHintText() {
-            val field = createNode(
+            val field =
+                createNode(
                 id = "node_search",
                 className = "android.widget.EditText",
                 editable = true,
@@ -332,7 +333,8 @@ class ElementFinderTest {
         @Test
         @DisplayName("finds a control by its associated visible label")
         fun findsElementByAssociatedLabel() {
-            val field = createNode(
+            val field =
+                createNode(
                 id = "node_email",
                 className = "android.widget.EditText",
                 editable = true,
