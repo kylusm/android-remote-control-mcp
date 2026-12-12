@@ -28,6 +28,8 @@ private const val MAX_ROOT_BATCH_STEPS = 64
 private const val ROOT_SCREEN_MAX_DIMENSION = 1600
 private const val ROOT_SCREEN_JPEG_QUALITY = 82
 private const val ROOT_BATCH_DEFAULT_SETTLE_MS = 3000L
+private const val MIN_ROOT_SETTLE_TIMEOUT_MS = 100L
+private const val MAX_ROOT_SETTLE_TIMEOUT_MS = 15_000L
 
 /**
  * Registers the independent KernelSU visual-control tools.
@@ -438,10 +440,16 @@ private class RootControlBatchTool(
                     throw McpToolException.InvalidParams("Step $index must be an object")
                 }
             val action = parseAction(obj, index)
+            val settleTimeoutMs = McpToolUtils.optionalLong(obj, "settle_timeout_ms", ROOT_BATCH_DEFAULT_SETTLE_MS)
+            if (settleTimeoutMs !in MIN_ROOT_SETTLE_TIMEOUT_MS..MAX_ROOT_SETTLE_TIMEOUT_MS) {
+                throw McpToolException.InvalidParams(
+                    "Step $index settle_timeout_ms must be between $MIN_ROOT_SETTLE_TIMEOUT_MS and $MAX_ROOT_SETTLE_TIMEOUT_MS",
+                )
+            }
             RootControlStep(
                 action = action,
                 waitForUiStable = McpToolUtils.optionalBoolean(obj, "wait_for_stable", true),
-                settleTimeoutMs = McpToolUtils.optionalLong(obj, "settle_timeout_ms", ROOT_BATCH_DEFAULT_SETTLE_MS),
+                settleTimeoutMs = settleTimeoutMs,
             )
         }
         val stopOnFailure = McpToolUtils.optionalBoolean(arguments, "stop_on_failure", true)
@@ -551,7 +559,7 @@ private suspend fun requireReady(backend: RootControlBackend): RootControlStatus
     when (val status = runCatching { backend.status() }.getOrNull()) {
         is RootControlStatus.Ready -> status
         RootControlStatus.NotConnected ->
-            throw McpToolException.PermissionDenied("KernelSU root-control agent is not connected; call android_root_connect first.")
+            throw McpToolException.PermissionDenied("KernelSU root-control agent is not connected; call the root_connect tool first.")
         RootControlStatus.RootPermissionNotGranted ->
             throw McpToolException.PermissionDenied("KernelSU root permission has not been granted to this app.")
         is RootControlStatus.Unavailable ->
