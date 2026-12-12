@@ -49,7 +49,7 @@ class ServerStatusLogMessageTest {
     fun `tunnel messages for connecting connected error`() {
         assertEquals("Tunnel connecting…", tunnelStatusLogMessage(TunnelStatus.Connecting))
         assertEquals(
-            "Tunnel connected: https://a.example.com, https://b.example.com",
+            "Tunnel connected: https://a.example.com, https://b.example.com (provider: CLOUDFLARE)",
             tunnelStatusLogMessage(
                 TunnelStatus.Connected(
                     endpoints =
@@ -58,6 +58,15 @@ class ServerStatusLogMessageTest {
                             TunnelEndpoint(url = "https://b.example.com", valid = true),
                         ),
                     providerType = TunnelProviderType.CLOUDFLARE,
+                ),
+            ),
+        )
+        assertEquals(
+            "Tunnel connected via OPENAI_SECURE (no public endpoint)",
+            tunnelStatusLogMessage(
+                TunnelStatus.Connected(
+                    endpoints = emptyList(),
+                    providerType = TunnelProviderType.OPENAI_SECURE,
                 ),
             ),
         )

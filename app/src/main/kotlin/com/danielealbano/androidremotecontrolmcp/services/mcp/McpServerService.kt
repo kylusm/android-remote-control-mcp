@@ -593,7 +593,14 @@ internal fun privacyStatusLogMessage(status: PrivacyModeStatus): String =
 internal fun tunnelStatusLogMessage(status: TunnelStatus): String? =
     when (status) {
         TunnelStatus.Connecting -> "Tunnel connecting…"
-        is TunnelStatus.Connected -> "Tunnel connected: ${status.endpoints.joinToString { it.url }}"
+        is TunnelStatus.Connected -> {
+            val endpoints = status.endpoints.joinToString { it.url }
+            if (endpoints.isEmpty()) {
+                "Tunnel connected via ${status.providerType} (no public endpoint)"
+            } else {
+                "Tunnel connected: $endpoints (provider: ${status.providerType})"
+            }
+        }
         is TunnelStatus.Error -> "Tunnel error: ${status.message}"
         TunnelStatus.Disconnected -> null // Logged by TunnelManager.stop()
     }
