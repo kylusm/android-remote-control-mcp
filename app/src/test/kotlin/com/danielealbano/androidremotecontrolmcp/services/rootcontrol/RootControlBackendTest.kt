@@ -87,16 +87,16 @@ class RootControlBackendTest {
         val successful =
             RootControlBatchResult(
                 steps = listOf(
-                RootControlStepResult(0, true, 10, true),
-                RootControlStepResult(1, true, 12, false),
+                    RootControlStepResult(0, true, 10, true),
+                    RootControlStepResult(1, true, 12, false),
                 ),
                 stoppedAfterFailure = false,
             )
         val failed =
             RootControlBatchResult(
                 steps = listOf(
-                RootControlStepResult(0, true, 10, true),
-                RootControlStepResult(1, false, 12, null, "input injection failed"),
+                    RootControlStepResult(0, true, 10, true),
+                    RootControlStepResult(1, false, 12, null, "input injection failed"),
                 ),
                 stoppedAfterFailure = true,
             )
