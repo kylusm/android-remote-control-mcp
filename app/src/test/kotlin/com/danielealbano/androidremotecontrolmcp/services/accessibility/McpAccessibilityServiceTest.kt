@@ -1,8 +1,13 @@
 package com.danielealbano.androidremotecontrolmcp.services.accessibility
 
+import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityEvent
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,6 +19,26 @@ import org.junit.jupiter.params.provider.ValueSource
 
 @DisplayName("McpAccessibilityService cache-invalidation wiring")
 class McpAccessibilityServiceTest {
+    @Test
+    @DisplayName("recycles a screenshot bitmap when cancellation prevents delivery")
+    fun recyclesScreenshotBitmapWhenContinuationIsCancelled() =
+        runTest {
+            val bitmap = mockk<Bitmap>(relaxed = true)
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    runCatching {
+                        suspendCancellableCoroutine<Bitmap?> { continuation ->
+                            continuation.cancel()
+                            resumeScreenshotBitmap(continuation, bitmap)
+                        }
+                    }
+                }
+
+            job.join()
+
+            verify(exactly = 1) { bitmap.recycle() }
+        }
+
     @Nested
     @DisplayName("triggersCacheInvalidation")
     inner class TriggersCacheInvalidation {
