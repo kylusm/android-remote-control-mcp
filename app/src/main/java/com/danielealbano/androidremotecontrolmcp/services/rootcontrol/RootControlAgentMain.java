@@ -249,7 +249,7 @@ public final class RootControlAgentMain {
         File imageFile = File.createTempFile("root-control-screen-", ".png", directory);
         File errorFile = File.createTempFile("root-control-screen-", ".log", directory);
         try {
-            Process process = new ProcessBuilder(screencap.getAbsolutePath(), "-p")
+            java.lang.Process process = new ProcessBuilder(screencap.getAbsolutePath(), "-p")
                     .redirectOutput(imageFile)
                     .redirectError(errorFile)
                     .start();
@@ -287,7 +287,7 @@ public final class RootControlAgentMain {
         File target = File.createTempFile("root-control-ui-", ".xml", directory);
         File log = File.createTempFile("root-control-ui-", ".log", directory);
         try {
-            Process process = new ProcessBuilder(
+            java.lang.Process process = new ProcessBuilder(
                     uiautomator.getAbsolutePath(), "dump", "--compressed", target.getAbsolutePath()
             ).redirectErrorStream(true).redirectOutput(log).start();
             if (!process.waitFor(15, TimeUnit.SECONDS)) {
