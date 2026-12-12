@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -49,12 +50,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,7 +94,7 @@ fun AboutScreen(
 
     val openLink = stringResource(R.string.a11y_action_open_link)
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
+        LargeTopAppBar(
             title = { TopBarTitle(stringResource(R.string.tab_about)) },
             windowInsets = WindowInsets(0),
         )
@@ -102,7 +103,7 @@ fun AboutScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             // App icon + name + version
             Column(
@@ -257,6 +258,7 @@ fun AboutScreen(
 private fun SupportProjectCard() {
     val colors = MaterialTheme.colorScheme
     Card(
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
