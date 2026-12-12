@@ -769,4 +769,3 @@ internal fun builtinRequestPermissions(builtin: BuiltinStorageLocation?): List<S
         readMediaPermissions
     }
 }
-
