@@ -54,12 +54,12 @@ internal class RootUiHierarchyParser {
             windows =
                 listOf(
                     WindowData(
-                    windowId = ROOT_WINDOW_ID,
-                    windowType = "APPLICATION",
-                    packageName = packageName,
-                    title = null,
-                    layer = 0,
-                    focused = true,
+                        windowId = ROOT_WINDOW_ID,
+                        windowType = "APPLICATION",
+                        packageName = packageName,
+                        title = null,
+                        layer = 0,
+                        focused = true,
                         tree = tree,
                     ),
                 ),
@@ -146,7 +146,9 @@ internal class RootUiHierarchyParser {
         val longClickable = parser.booleanAttribute(ATTR_LONG_CLICKABLE)
         val focusable = parser.booleanAttribute(ATTR_FOCUSABLE)
         val scrollable = parser.booleanAttribute(ATTR_SCROLLABLE)
-        val editable = parser.booleanAttribute(ATTR_EDITABLE) || className?.contains("EditText", ignoreCase = true) == true
+        val editable =
+            parser.booleanAttribute(ATTR_EDITABLE) ||
+                className?.contains("EditText", ignoreCase = true) == true
         val password = parser.booleanAttribute(ATTR_PASSWORD)
         val enabled = parser.booleanAttribute(ATTR_ENABLED, default = true)
         val visible = parser.booleanAttribute(ATTR_DISPLAYED, default = true)
