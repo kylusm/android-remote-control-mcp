@@ -27,6 +27,8 @@ class ElementFinderTest {
         text: String? = null,
         contentDescription: String? = null,
         resourceId: String? = null,
+        hintText: String? = null,
+        labeledByText: String? = null,
         bounds: BoundsData = defaultBounds,
         clickable: Boolean = false,
         longClickable: Boolean = false,
@@ -43,6 +45,8 @@ class ElementFinderTest {
             text = text,
             contentDescription = contentDescription,
             resourceId = resourceId,
+            hintText = hintText,
+            labeledByText = labeledByText,
             bounds = bounds,
             clickable = clickable,
             longClickable = longClickable,
@@ -298,6 +302,47 @@ class ElementFinderTest {
 
             // Assert
             assertEquals(3, results.size)
+        }
+    }
+
+    @Nested
+    @DisplayName("findElements by HINT_TEXT")
+    inner class FindByHintText {
+        @Test
+        @DisplayName("finds an editable control by its hint without exposing the hint in the result")
+        fun findsElementByHintText() {
+            val field = createNode(
+                id = "node_search",
+                className = "android.widget.EditText",
+                editable = true,
+                hintText = "Search apps",
+            )
+            val results = finder.findElements(field, FindBy.HINT_TEXT, "search", exactMatch = false)
+
+            assertEquals(1, results.size)
+            assertEquals("node_search", results[0].id)
+            assertEquals(null, results[0].text)
+            assertEquals(null, results[0].contentDescription)
+        }
+    }
+
+    @Nested
+    @DisplayName("findElements by LABELED_BY_TEXT")
+    inner class FindByLabeledByText {
+        @Test
+        @DisplayName("finds a control by its associated visible label")
+        fun findsElementByAssociatedLabel() {
+            val field = createNode(
+                id = "node_email",
+                className = "android.widget.EditText",
+                editable = true,
+                labeledByText = "Email address",
+            )
+            val results = finder.findElements(field, FindBy.LABELED_BY_TEXT, "email", exactMatch = false)
+
+            assertEquals(1, results.size)
+            assertEquals("node_email", results[0].id)
+            assertEquals(null, results[0].text)
         }
     }
 
