@@ -103,7 +103,7 @@ fun GeneralSettingsScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             // Binding Address Selector
             Text(
