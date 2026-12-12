@@ -119,7 +119,7 @@ sealed interface RootInputAction {
     ) : RootInputAction {
         init {
             require(text.isNotEmpty()) { "Text must not be empty" }
-            require(text.length <= MAX_ROOT_INPUT_TEXT_LENGTH) { "Text must not exceed $MAX_TEXT_LENGTH characters" }
+            require(text.length <= MAX_ROOT_INPUT_TEXT_LENGTH) { "Text must not exceed $MAX_ROOT_INPUT_TEXT_LENGTH characters" }
             require('\u0000' !in text) { "Text must not contain NUL characters" }
         }
     }
