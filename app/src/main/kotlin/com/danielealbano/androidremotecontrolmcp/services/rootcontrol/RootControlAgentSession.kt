@@ -86,8 +86,8 @@ class RootControlAgentSession internal constructor(
 
     internal fun isAlive(): Boolean = process.isAlive
 
-    suspend fun request(body: ByteArray): ByteArray {
-        return try {
+    suspend fun request(body: ByteArray): ByteArray =
+        try {
             withTimeout(requestTimeoutMs(body)) {
                 withContext(Dispatchers.IO) {
                     requestMutex.withLock {
@@ -105,7 +105,6 @@ class RootControlAgentSession internal constructor(
             abort()
             throw e
         }
-    }
 
     override fun close() {
         if (process.isAlive) {
@@ -131,13 +130,31 @@ class RootControlAgentSession internal constructor(
     private fun requestTimeoutMs(body: ByteArray): Long {
         require(body.size >= 2) { "Root-agent request is missing its operation code" }
         return when (body[1].toInt() and 0xFF) {
-            RootControlWireProtocol.Operation.HELLO.code -> ROOT_AUTHORIZATION_TIMEOUT_MS
-            RootControlWireProtocol.Operation.CAPTURE_SCREEN.code -> SCREEN_CAPTURE_TIMEOUT_MS
-            RootControlWireProtocol.Operation.CAPTURE_UI_HIERARCHY.code -> HIERARCHY_CAPTURE_TIMEOUT_MS
+            RootControlWireProtocol.Operation.HELLO.code -> {
+                ROOT_AUTHORIZATION_TIMEOUT_MS
+            }
+
+            RootControlWireProtocol.Operation.CAPTURE_SCREEN.code -> {
+                SCREEN_CAPTURE_TIMEOUT_MS
+            }
+
+            RootControlWireProtocol.Operation.CAPTURE_UI_HIERARCHY.code -> {
+                HIERARCHY_CAPTURE_TIMEOUT_MS
+            }
+
             RootControlWireProtocol.Operation.LONG_PRESS.code,
-            RootControlWireProtocol.Operation.SWIPE.code -> MAX_GESTURE_TIMEOUT_MS
-            RootControlWireProtocol.Operation.TYPE_TEXT.code -> TEXT_INPUT_TIMEOUT_MS
-            else -> DEFAULT_ACTION_TIMEOUT_MS
+            RootControlWireProtocol.Operation.SWIPE.code,
+            -> {
+                MAX_GESTURE_TIMEOUT_MS
+            }
+
+            RootControlWireProtocol.Operation.TYPE_TEXT.code -> {
+                TEXT_INPUT_TIMEOUT_MS
+            }
+
+            else -> {
+                DEFAULT_ACTION_TIMEOUT_MS
+            }
         }
     }
 
