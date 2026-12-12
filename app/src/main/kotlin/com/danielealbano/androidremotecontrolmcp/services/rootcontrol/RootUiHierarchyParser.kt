@@ -15,7 +15,6 @@ private const val MAX_XML_NODES = 20_000
 private const val MAX_FORMATTED_NODES = 300
 private const val MAX_TEXT_CHARS = 160
 
-
 /**
  * Converts the optional Android UiAutomator dump into the existing serializable node model.
  *
@@ -35,10 +34,16 @@ internal class RootUiHierarchyParser {
         while (parser.eventType != XmlPullParser.END_DOCUMENT && root == null) {
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == NODE_TAG) {
                 packageName = parser.getAttributeValue(null, ATTR_PACKAGE)?.takeIf(String::isNotBlank)
-                root = parseNode(parser, depth = 0, index = 0, parentId = ROOT_NODE_PARENT_ID) {
-                    nodeCount++
-                    require(nodeCount <= MAX_XML_NODES) { "UI hierarchy contains too many nodes" }
-                }
+                root =
+                    parseNode(
+                        parser = parser,
+                        depth = 0,
+                        index = 0,
+                        parentId = ROOT_NODE_PARENT_ID,
+                    ) {
+                        nodeCount++
+                        require(nodeCount <= MAX_XML_NODES) { "UI hierarchy contains too many nodes" }
+                    }
             } else {
                 parser.next()
             }
@@ -46,17 +51,18 @@ internal class RootUiHierarchyParser {
 
         val tree = root ?: throw IllegalArgumentException("UI hierarchy does not contain a node")
         return MultiWindowResult(
-            windows = listOf(
-                WindowData(
+            windows =
+                listOf(
+                    WindowData(
                     windowId = ROOT_WINDOW_ID,
                     windowType = "APPLICATION",
                     packageName = packageName,
                     title = null,
                     layer = 0,
                     focused = true,
-                    tree = tree,
+                        tree = tree,
+                    ),
                 ),
-            ),
         )
     }
 
@@ -99,10 +105,24 @@ internal class RootUiHierarchyParser {
                 "password".takeIf { node.isPassword },
                 "disabled".takeIf { !node.enabled },
             ).joinToString(",")
-        lines +=
-            "${"  ".repeat(depth)}${node.id} ${node.className.orEmpty()} " +
-                "bounds=[${node.bounds.left},${node.bounds.top}][${node.bounds.right},${node.bounds.bottom}] " +
-                label + if (flags.isEmpty()) "" else " flags=$flags"
+        val line =
+            buildString {
+                append("  ".repeat(depth))
+                append(node.id)
+                append(' ')
+                append(node.className.orEmpty())
+                append(" bounds=[${node.bounds.left},${node.bounds.top}]")
+                append("[${node.bounds.right},${node.bounds.bottom}]")
+                if (label.isNotEmpty()) {
+                    append(' ')
+                    append(label)
+                }
+                if (flags.isNotEmpty()) {
+                    append(" flags=")
+                    append(flags)
+                }
+            }
+        lines += line
         node.children.forEach { child ->
             if (lines.size < maxNodes) appendNodeLines(child, depth + 1, lines, maxNodes)
         }
@@ -138,13 +158,26 @@ internal class RootUiHierarchyParser {
             when (parser.next()) {
                 XmlPullParser.START_TAG -> {
                     if (parser.name == NODE_TAG) {
-                        children += parseNode(parser, depth + 1, children.size, nodeId, onNode)
+                        children +=
+                            parseNode(
+                                parser = parser,
+                                depth = depth + 1,
+                                index = children.size,
+                                parentId = nodeId,
+                                onNode = onNode,
+                            )
                     } else {
                         skipCurrentTag(parser)
                     }
                 }
-                XmlPullParser.END_TAG -> if (parser.name == NODE_TAG) break
-                XmlPullParser.END_DOCUMENT -> throw IllegalArgumentException("UI hierarchy XML ended unexpectedly")
+
+                XmlPullParser.END_TAG -> {
+                    if (parser.name == NODE_TAG) break
+                }
+
+                XmlPullParser.END_DOCUMENT -> {
+                    throw IllegalArgumentException("UI hierarchy XML ended unexpectedly")
+                }
             }
         }
 
