@@ -136,7 +136,10 @@ public final class RootControlAgentMain {
                 return success(operation, out -> {
                     writeUtf8(out, AGENT_VERSION, 128);
                     out.writeInt(Process.myUid());
-                    int capabilities = CAP_SCREEN_CAPTURE;
+                    int capabilities = 0;
+                    if (new File("/system/bin/screencap").canExecute()) {
+                        capabilities |= CAP_SCREEN_CAPTURE;
+                    }
                     if (inputManager != null && injectInputEvent != null) {
                         capabilities |= CAP_INPUT_INJECTION;
                     }
@@ -242,40 +245,58 @@ public final class RootControlAgentMain {
     private byte[] capturePng() throws Exception {
         File screencap = new File("/system/bin/screencap");
         if (!screencap.canExecute()) throw new IOException("Android screencap is unavailable");
-        Process process = new ProcessBuilder(screencap.getAbsolutePath(), "-p").start();
-        byte[] bytes;
-        try (InputStream stream = process.getInputStream()) {
-            bytes = stream.readAllBytes();
+        File directory = new File("/data/local/tmp");
+        File imageFile = File.createTempFile("root-control-screen-", ".png", directory);
+        File errorFile = File.createTempFile("root-control-screen-", ".log", directory);
+        try {
+            Process process = new ProcessBuilder(screencap.getAbsolutePath(), "-p")
+                    .redirectOutput(imageFile)
+                    .redirectError(errorFile)
+                    .start();
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor(1, TimeUnit.SECONDS);
+                throw new IOException("Screenshot capture timed out");
+            }
+            if (process.exitValue() != 0) {
+                String detail = readSmallText(errorFile, 2048);
+                throw new IOException("Android screencap failed"
+                        + (detail.isEmpty() ? "" : ": " + detail));
+            }
+            long length = imageFile.length();
+            if (length < 24 || length > MAX_FRAME_BYTES - 64) {
+                throw new IOException("Screenshot size is outside the supported range");
+            }
+            byte[] bytes = java.nio.file.Files.readAllBytes(imageFile.toPath());
+            if (bytes[0] != (byte) 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') {
+                throw new IOException("Android screencap did not return a valid PNG");
+            }
+            return bytes;
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            imageFile.delete();
+            //noinspection ResultOfMethodCallIgnored
+            errorFile.delete();
         }
-        if (!process.waitFor(10, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            throw new IOException("Screenshot capture timed out");
-        }
-        if (process.exitValue() != 0 || bytes.length < 24 || bytes[0] != (byte) 0x89
-                || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') {
-            throw new IOException("Android screencap did not return a valid PNG");
-        }
-        return bytes;
     }
 
     private byte[] captureUiHierarchy() throws Exception {
         File uiautomator = new File("/system/bin/uiautomator");
         if (!uiautomator.canExecute()) throw new IOException("System UIAutomator is unavailable");
-        File target = File.createTempFile("root-control-ui-", ".xml", new File("/data/local/tmp"));
+        File directory = new File("/data/local/tmp");
+        File target = File.createTempFile("root-control-ui-", ".xml", directory);
+        File log = File.createTempFile("root-control-ui-", ".log", directory);
         try {
             Process process = new ProcessBuilder(
                     uiautomator.getAbsolutePath(), "dump", "--compressed", target.getAbsolutePath()
-            ).redirectErrorStream(true).start();
-            byte[] outputBytes;
-            try (InputStream stream = process.getInputStream()) {
-                outputBytes = stream.readAllBytes();
-            }
+            ).redirectErrorStream(true).redirectOutput(log).start();
             if (!process.waitFor(15, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
+                process.waitFor(1, TimeUnit.SECONDS);
                 throw new IOException("UI hierarchy capture timed out");
             }
             if (process.exitValue() != 0 || !target.isFile()) {
-                String detail = new String(outputBytes, StandardCharsets.UTF_8).trim();
+                String detail = readSmallText(log, 2048);
                 throw new IOException("UI hierarchy capture failed" + (detail.isEmpty() ? "" : ": " + detail));
             }
             long length = target.length();
@@ -284,6 +305,18 @@ public final class RootControlAgentMain {
         } finally {
             //noinspection ResultOfMethodCallIgnored
             target.delete();
+            //noinspection ResultOfMethodCallIgnored
+            log.delete();
+        }
+    }
+
+    private static String readSmallText(File file, int maxBytes) throws IOException {
+        if (!file.isFile() || file.length() <= 0) return "";
+        try (InputStream stream = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[maxBytes];
+            int count = stream.read(buffer);
+            if (count <= 0) return "";
+            return new String(buffer, 0, count, StandardCharsets.UTF_8).trim();
         }
     }
 
