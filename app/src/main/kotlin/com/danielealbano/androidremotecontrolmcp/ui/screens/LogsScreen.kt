@@ -94,7 +94,7 @@ fun LogsScreen(
                 Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             CHIP_DISPLAY_ORDER.forEach { type ->
                 FilterChip(
@@ -122,7 +122,7 @@ fun LogsScreen(
                         value = viewModel.entryAt(ref)
                     }
                     LogEntryRow(ref = ref, entry = entry)
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
         }
@@ -162,7 +162,7 @@ private fun LogEntryRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
