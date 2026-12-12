@@ -119,7 +119,26 @@ internal object RootControlWireProtocol {
                 throw e
             }
         require(size in 1..MAX_FRAME_BYTES) { "Invalid root-agent frame length: $size" }
-        return ByteArray(size).also(data::readFully)
+        return ByteArray(size).also { data.readFully(it) }
+    }
+
+    internal fun decodeResponse(
+        body: ByteArray,
+        expectedOperation: Operation,
+    ): DataInputStream {
+        require(body.size >= HEADER_BYTES + RESPONSE_STATUS_BYTES) { "Root-agent response header is truncated" }
+        val input = DataInputStream(ByteArrayInputStream(body))
+        val version = input.readUnsignedByte()
+        require(version == VERSION) { "Unsupported root-agent protocol version: $version" }
+        val status = input.readUnsignedByte()
+        val operationCode = input.readUnsignedByte()
+        require(operationCode == expectedOperation.code) { "Root-agent response operation does not match request" }
+        if (status == RESPONSE_ERROR) {
+            val message = readUtf8(input, MAX_ERROR_BYTES)
+            throw RootControlAgentException(message)
+        }
+        require(status == RESPONSE_SUCCESS) { "Unknown root-agent response status: $status" }
+        return input
     }
 
     internal fun decodeOperation(body: ByteArray): Operation {
@@ -147,6 +166,21 @@ internal object RootControlWireProtocol {
         }
     }
 
+    internal fun readUtf8(
+        input: DataInputStream,
+        maxBytes: Int,
+    ): String {
+        val size = input.readInt()
+        require(size in 1..maxBytes) { "Invalid UTF-8 field length: $size" }
+        val bytes = ByteArray(size)
+        input.readFully(bytes)
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    internal fun requireNoTrailingBytes(input: DataInputStream) {
+        require(input.available() == 0) { "Unexpected trailing root-agent response data" }
+    }
+
     private fun DataOutputStream.writeUtf8(
         value: String,
         maxBytes: Int,
@@ -158,4 +192,10 @@ internal object RootControlWireProtocol {
     }
 
     private const val HEADER_BYTES = 2
+    private const val RESPONSE_STATUS_BYTES = 1
+    private const val RESPONSE_SUCCESS = 0
+    private const val RESPONSE_ERROR = 1
+    private const val MAX_ERROR_BYTES = 2048
 }
+
+internal class RootControlAgentException(message: String) : Exception(message)
