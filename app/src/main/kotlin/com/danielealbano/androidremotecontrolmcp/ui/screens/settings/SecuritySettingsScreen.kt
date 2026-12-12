@@ -16,11 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -71,27 +73,35 @@ fun SecuritySettingsScreen(
                     .padding(16.dp),
         ) {
             // HTTPS Toggle
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth().toggleable(
-                        value = serverConfig.httpsEnabled,
-                        enabled = isEnabled,
-                        role = Role.Switch,
-                        onValueChange = viewModel::updateHttpsEnabled,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Text(
-                    text = stringResource(R.string.config_https_enabled_label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = serverConfig.httpsEnabled,
-                    onCheckedChange = null,
-                    enabled = isEnabled,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = serverConfig.httpsEnabled,
+                                enabled = isEnabled,
+                                role = Role.Switch,
+                                onValueChange = viewModel::updateHttpsEnabled,
+                            ).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.config_https_enabled_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = serverConfig.httpsEnabled,
+                        onCheckedChange = null,
+                        enabled = isEnabled,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    )
+                }
             }
 
             // HTTPS Certificate Section (visible only when HTTPS is enabled)
@@ -101,60 +111,68 @@ fun SecuritySettingsScreen(
 
                     Text(
                         text = stringResource(R.string.config_certificate_title),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.titleSmall,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    // Certificate source selector
-                    Column(modifier = Modifier.selectableGroup()) {
-                        CertificateSource.entries.forEach { source ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .selectable(
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            // Certificate source selector
+                            Column(modifier = Modifier.selectableGroup()) {
+                                CertificateSource.entries.forEach { source ->
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .selectable(
+                                                    selected = source == serverConfig.certificateSource,
+                                                    onClick = { viewModel.updateCertificateSource(source) },
+                                                    role = Role.RadioButton,
+                                                    enabled = isEnabled,
+                                                ).padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        RadioButton(
                                             selected = source == serverConfig.certificateSource,
-                                            onClick = { viewModel.updateCertificateSource(source) },
-                                            role = Role.RadioButton,
+                                            onClick = null,
                                             enabled = isEnabled,
-                                        ).padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = source == serverConfig.certificateSource,
-                                    onClick = null,
-                                    enabled = isEnabled,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text =
-                                        when (source) {
-                                            CertificateSource.AUTO_GENERATED -> {
-                                                stringResource(R.string.config_cert_auto_generated)
-                                            }
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text =
+                                                when (source) {
+                                                    CertificateSource.AUTO_GENERATED -> {
+                                                        stringResource(R.string.config_cert_auto_generated)
+                                                    }
 
-                                            CertificateSource.CUSTOM -> {
-                                                stringResource(R.string.config_cert_custom)
-                                            }
-                                        },
-                                    style = MaterialTheme.typography.bodyLarge,
+                                                    CertificateSource.CUSTOM -> {
+                                                        stringResource(R.string.config_cert_custom)
+                                                    }
+                                                },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (serverConfig.certificateSource == CertificateSource.AUTO_GENERATED) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = hostnameInput,
+                                    onValueChange = viewModel::updateCertificateHostname,
+                                    label = { Text(stringResource(R.string.config_hostname_label)) },
+                                    isError = hostnameError != null,
+                                    supportingText = hostnameError?.let { { Text(it) } },
+                                    singleLine = true,
+                                    enabled = isEnabled,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                    }
-
-                    if (serverConfig.certificateSource == CertificateSource.AUTO_GENERATED) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = hostnameInput,
-                            onValueChange = viewModel::updateCertificateHostname,
-                            label = { Text(stringResource(R.string.config_hostname_label)) },
-                            isError = hostnameError != null,
-                            supportingText = hostnameError?.let { { Text(it) } },
-                            singleLine = true,
-                            enabled = isEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }
