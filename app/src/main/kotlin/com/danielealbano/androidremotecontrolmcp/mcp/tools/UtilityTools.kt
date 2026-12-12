@@ -461,12 +461,27 @@ private fun rawNodeMatchesRecursive(
     // Check current node
     val nodeValue =
         when (findBy) {
-            FindBy.TEXT -> node.text?.toString()
-            FindBy.CONTENT_DESC -> node.contentDescription?.toString()
-            FindBy.RESOURCE_ID -> node.viewIdResourceName
-            FindBy.CLASS_NAME -> node.className?.toString()
-            FindBy.HINT_TEXT -> node.hintText?.toString()
-            FindBy.LABELED_BY_TEXT ->
+            FindBy.TEXT -> {
+                node.text?.toString()
+            }
+
+            FindBy.CONTENT_DESC -> {
+                node.contentDescription?.toString()
+            }
+
+            FindBy.RESOURCE_ID -> {
+                node.viewIdResourceName
+            }
+
+            FindBy.CLASS_NAME -> {
+                node.className?.toString()
+            }
+
+            FindBy.HINT_TEXT -> {
+                node.hintText?.toString()
+            }
+
+            FindBy.LABELED_BY_TEXT -> {
                 runCatching {
                     AccessibilityNodeInfoCompat
                         .wrap(node)
@@ -477,6 +492,7 @@ private fun rawNodeMatchesRecursive(
                             label.text?.toString() ?: label.contentDescription?.toString()
                         }
                 }.getOrNull()
+            }
         }
 
     if (nodeValue != null && nodeValue.contains(value, ignoreCase = true)) {
