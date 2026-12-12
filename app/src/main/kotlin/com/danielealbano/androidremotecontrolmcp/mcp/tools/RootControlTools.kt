@@ -22,7 +22,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 private const val MAX_ROOT_BATCH_STEPS = 64
@@ -197,14 +196,17 @@ private class RootGetScreenTool(
         var resized: Bitmap? = null
         var masked: Bitmap? = null
         try {
-            resized = deps.screenshotEncoder.resizeBitmapProportional(
-                bitmap,
-                ROOT_SCREEN_MAX_DIMENSION,
-                ROOT_SCREEN_MAX_DIMENSION,
-            )
+            val resizedBitmap =
+                deps.screenshotEncoder.resizeBitmapProportional(
+                    bitmap,
+                    ROOT_SCREEN_MAX_DIMENSION,
+                    ROOT_SCREEN_MAX_DIMENSION,
+                )
+            resized = resizedBitmap
             val flaggedBounds = processed?.flaggedBounds.orEmpty()
-            masked = deps.screenshotRedactor.mask(resized, flaggedBounds, frame.width, frame.height)
-            val encoded = deps.screenshotEncoder.bitmapToScreenshotData(masked, ROOT_SCREEN_JPEG_QUALITY)
+            val maskedBitmap = deps.screenshotRedactor.mask(resizedBitmap, flaggedBounds, frame.width, frame.height)
+            masked = maskedBitmap
+            val encoded = deps.screenshotEncoder.bitmapToScreenshotData(maskedBitmap, ROOT_SCREEN_JPEG_QUALITY)
 
             val header =
                 "KernelSU root screenshot: ${frame.width}x${frame.height}, rotation=${frame.rotation}, " +
