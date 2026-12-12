@@ -1,5 +1,6 @@
 package com.danielealbano.androidremotecontrolmcp.services.rootcontrol
 
+import android.graphics.BitmapFactory
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,10 @@ private const val ROOT_AGENT_MAX_XML_BYTES = 16 * 1024 * 1024
 private const val MAX_BATCH_STEPS = 64
 private const val STABILITY_POLL_INTERVAL_MS = 120L
 private const val STABLE_FRAME_MATCHES_REQUIRED = 2
+private const val STABLE_SIMILARITY_PERCENT = 99.0
+private const val PIXEL_LUMINANCE_TOLERANCE = 18
+private const val FINGERPRINT_COLUMNS = 32
+private const val FINGERPRINT_ROWS = 32
 
 /**
  * KernelSU-backed visual control implementation.
@@ -48,6 +53,8 @@ class RootControlBackendImpl
                 val candidate =
                     try {
                         withContext(Dispatchers.IO) { launcher.launch() }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         currentStatus = RootControlStatus.RootPermissionNotGranted
                         return@withLock currentStatus
@@ -92,6 +99,10 @@ class RootControlBackendImpl
                             capabilities = capabilities,
                         )
                     currentStatus
+                } catch (e: CancellationException) {
+                    withContext(Dispatchers.IO) { candidate.close() }
+                    currentStatus = RootControlStatus.NotConnected
+                    throw e
                 } catch (e: Exception) {
                     withContext(Dispatchers.IO) { candidate.close() }
                     currentStatus =
@@ -175,6 +186,7 @@ class RootControlBackendImpl
             var stoppedAfterFailure = false
 
             for ((index, step) in steps.withIndex()) {
+                val startedAt = SystemClock.elapsedRealtime()
                 try {
                     val before =
                         if (step.waitForUiStable) {
@@ -182,7 +194,6 @@ class RootControlBackendImpl
                         } else {
                             null
                         }
-                    val startedAt = SystemClock.elapsedRealtime()
                     executeAction(step.action)
                     val settled =
                         before?.let { waitForStableScreen(it, step.settleTimeoutMs) }
@@ -209,7 +220,7 @@ class RootControlBackendImpl
                         RootControlStepResult(
                             index = index,
                             succeeded = false,
-                            durationMs = 0L,
+                            durationMs = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L),
                             screenChanged = null,
                             error = e.message ?: e.javaClass.simpleName,
                         )
@@ -252,20 +263,20 @@ class RootControlBackendImpl
             timeoutMs: Long,
         ): StabilityResult {
             val startedAt = SystemClock.elapsedRealtime()
-            var previousHash = frameHash(captureScreen())
-            val changed = previousHash != frameHash(before)
+            var previousFrame = fingerprint(captureScreen())
+            val changed = similarity(fingerprint(before), previousFrame) < STABLE_SIMILARITY_PERCENT
             var consecutiveMatches = 0
 
             while (SystemClock.elapsedRealtime() - startedAt < timeoutMs) {
                 delay(STABILITY_POLL_INTERVAL_MS)
-                val currentHash = frameHash(captureScreen())
-                if (currentHash == previousHash) {
+                val currentFrame = fingerprint(captureScreen())
+                if (similarity(previousFrame, currentFrame) >= STABLE_SIMILARITY_PERCENT) {
                     consecutiveMatches++
                     if (consecutiveMatches >= STABLE_FRAME_MATCHES_REQUIRED) {
                         return StabilityResult(stable = true, changed = changed)
                     }
                 } else {
-                    previousHash = currentHash
+                    previousFrame = currentFrame
                     consecutiveMatches = 0
                 }
             }
@@ -273,10 +284,52 @@ class RootControlBackendImpl
             return StabilityResult(stable = false, changed = changed)
         }
 
-        private fun frameHash(frame: RootScreenFrame): Long {
-            val crc = CRC32()
-            crc.update(frame.image)
-            return crc.value xor (frame.width.toLong() shl 32) xor frame.height.toLong() xor frame.rotation.toLong()
+        private data class FrameFingerprint(
+            val width: Int,
+            val height: Int,
+            val luminance: IntArray,
+        )
+
+        /** Samples a small grayscale grid to tolerate harmless PNG encoding differences and cursor flicker. */
+        private fun fingerprint(frame: RootScreenFrame): FrameFingerprint {
+            val bitmap =
+                BitmapFactory.decodeByteArray(frame.image, 0, frame.image.size)
+                    ?: throw RootControlAgentException("The root agent returned an unreadable screenshot")
+            try {
+                val samples = IntArray(FINGERPRINT_COLUMNS * FINGERPRINT_ROWS)
+                var sample = 0
+                for (row in 0 until FINGERPRINT_ROWS) {
+                    val y = ((row + 0.5f) * bitmap.height / FINGERPRINT_ROWS).toInt().coerceIn(0, bitmap.height - 1)
+                    for (column in 0 until FINGERPRINT_COLUMNS) {
+                        val x =
+                            ((column + 0.5f) * bitmap.width / FINGERPRINT_COLUMNS)
+                                .toInt()
+                                .coerceIn(0, bitmap.width - 1)
+                        val pixel = bitmap.getPixel(x, y)
+                        val red = (pixel shr 16) and 0xFF
+                        val green = (pixel shr 8) and 0xFF
+                        val blue = pixel and 0xFF
+                        samples[sample++] = (red * 299 + green * 587 + blue * 114) / 1000
+                    }
+                }
+                return FrameFingerprint(bitmap.width, bitmap.height, samples)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+
+        private fun similarity(
+            first: FrameFingerprint,
+            second: FrameFingerprint,
+        ): Double {
+            if (first.width != second.width || first.height != second.height) return 0.0
+            var matching = 0
+            for (index in first.luminance.indices) {
+                if (kotlin.math.abs(first.luminance[index] - second.luminance[index]) <= PIXEL_LUMINANCE_TOLERANCE) {
+                    matching++
+                }
+            }
+            return matching * 100.0 / first.luminance.size
         }
 
         private fun requireSession(): RootControlAgentSession =
