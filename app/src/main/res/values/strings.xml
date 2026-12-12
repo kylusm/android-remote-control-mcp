@@ -384,7 +384,7 @@
     <string name="remote_access_cloudflare_service_url_help">In your Cloudflare dashboard, set this tunnel\'s Public Hostname → Service to:</string>
     <string name="remote_access_cloudflare_service_url_copy">Copy service URL</string>
     <string name="remote_access_tunnel_local_port_label">Tunnel local port</string>
-    <string name="remote_access_tunnel_local_port_hint">Cloudflare and ngrok forward to %1$s</string>
+    <string name="remote_access_tunnel_local_port_hint">Cloudflare, ngrok and OpenAI tunnel-client connect to %1$s</string>
     <string name="remote_access_no_route_configured">No route configured</string>
     <string name="remote_access_route_misconfigured">Route does not point to this server</string>
     <string name="remote_access_provider_arc_tunnel">Free E2E tunnel</string>

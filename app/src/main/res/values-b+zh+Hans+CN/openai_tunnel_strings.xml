@@ -14,4 +14,5 @@
     <string name="remote_access_status_openai_tunnel_id">Tunnel ID：%1$s</string>
     <string name="remote_access_openai_tunnel_status_label">隧道状态</string>
     <string name="remote_access_openai_tunnel_connected_no_public_url">已连接（由 OpenAI 管理，无公开 URL）</string>
+    <string name="remote_access_tunnel_local_port_hint">Cloudflare、ngrok 和 OpenAI tunnel-client 都连接到 %1$s</string>
 </resources>
