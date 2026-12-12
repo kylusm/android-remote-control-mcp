@@ -18,6 +18,12 @@ enum class FindBy {
 
     /** Match by the node's class name (e.g., "android.widget.Button"). */
     CLASS_NAME,
+
+    /** Match by the input hint exposed by the node (e.g., "Search"). */
+    HINT_TEXT,
+
+    /** Match by the visible text or description of the node's associated label. */
+    LABELED_BY_TEXT,
 }
 
 /**
@@ -164,6 +170,8 @@ class ElementFinder
                     FindBy.CONTENT_DESC -> node.contentDescription
                     FindBy.RESOURCE_ID -> node.resourceId
                     FindBy.CLASS_NAME -> node.className
+                    FindBy.HINT_TEXT -> node.hintText
+                    FindBy.LABELED_BY_TEXT -> node.labeledByText
                 }
 
             if (matchesValue(nodeValue, value, exactMatch)) {
