@@ -175,8 +175,9 @@ class GetSharedContentHandler(
                 "Returns and clears items shared to this app via Android Share (text, images, files); " +
                     "read-once (re-share to read again). Prefer this over the clipboard when content can be " +
                     "shared directly to this app. Text and textual files are returned inline; images return a " +
-                    "downscaled view plus a full-res download URL; other files return a fetch URL " +
-                    "(web_fetch reads PDF).",
+                    "downscaled view plus a full-res download URL when a public HTTP file route is available; " +
+                    "other files return a fetch URL when available (web_fetch reads PDF). OpenAI Secure MCP " +
+                    "Tunnel without a Public URL override supports inline content but not separate file URLs.",
             inputSchema = ToolSchema(properties = buildJsonObject { }, required = emptyList()),
         ) { execute() }
     }
@@ -257,8 +258,9 @@ class ShareFileViaWebHandler(
             description =
                 "Exposes a device file (location_id + path) as a temporary fetch URL (expires 1h, " +
                     "multiple fetches allowed). Use to let the agent read a device PDF/text via web_fetch, " +
-                    "or to give the user a download link. The file is served from memory, so it is limited to " +
-                    "64 MB or the configured file-size limit, whichever is smaller.",
+                    "or to give the user a download link. A reachable public HTTP route is required; OpenAI " +
+                    "Secure MCP Tunnel needs a Public URL override to expose this route. The file is served from " +
+                    "memory, so it is limited to 64 MB or the configured file-size limit, whichever is smaller.",
             inputSchema =
                 ToolSchema(
                     properties =
