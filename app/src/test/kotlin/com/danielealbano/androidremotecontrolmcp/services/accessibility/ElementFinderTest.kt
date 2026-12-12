@@ -313,11 +313,11 @@ class ElementFinderTest {
         fun findsElementByHintText() {
             val field =
                 createNode(
-                id = "node_search",
-                className = "android.widget.EditText",
-                editable = true,
-                hintText = "Search apps",
-            )
+                    id = "node_search",
+                    className = "android.widget.EditText",
+                    editable = true,
+                    hintText = "Search apps",
+                )
             val results = finder.findElements(field, FindBy.HINT_TEXT, "search", exactMatch = false)
 
             assertEquals(1, results.size)
@@ -335,11 +335,11 @@ class ElementFinderTest {
         fun findsElementByAssociatedLabel() {
             val field =
                 createNode(
-                id = "node_email",
-                className = "android.widget.EditText",
-                editable = true,
-                labeledByText = "Email address",
-            )
+                    id = "node_email",
+                    className = "android.widget.EditText",
+                    editable = true,
+                    labeledByText = "Email address",
+                )
             val results = finder.findElements(field, FindBy.LABELED_BY_TEXT, "email", exactMatch = false)
 
             assertEquals(1, results.size)
