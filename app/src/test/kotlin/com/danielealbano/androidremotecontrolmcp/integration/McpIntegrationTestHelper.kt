@@ -41,6 +41,7 @@ import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerIntentTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerLocationTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerNodeActionTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerNotificationTools
+import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerRootControlTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerScreenIntrospectionTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerSharingTools
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.registerShellTools
@@ -67,6 +68,8 @@ import com.danielealbano.androidremotecontrolmcp.privacy.detectors.PhoneDetector
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.NerCache
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.NerEngine
 import com.danielealbano.androidremotecontrolmcp.privacy.ner.PiiModelInference
+import com.danielealbano.androidremotecontrolmcp.services.mcp.RootControlToolDeps
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityNodeCache
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityNodeData
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.AccessibilityServiceProvider
@@ -302,6 +305,18 @@ object McpIntegrationTestHelper {
     ) {
         val toolNamePrefix = McpToolUtils.buildToolNamePrefix(deviceSlug)
         val registrar = LoggedToolRegistrar(server, deps.serverLog, inFlightToolCalls = deps.inFlightToolCalls)
+        registerRootControlTools(
+            registrar,
+            RootControlToolDeps(
+                backend = mockk<RootControlBackend>(relaxed = true),
+                privacyModeManager = deps.privacyModeManager,
+                privacyToolGate = deps.privacyToolGate,
+                screenshotEncoder = deps.screenshotEncoder,
+                screenshotRedactor = ScreenshotRedactor(),
+            ),
+            toolNamePrefix,
+            perms,
+        )
         registerScreenIntrospectionTools(
             registrar,
             deps.treeParser,
