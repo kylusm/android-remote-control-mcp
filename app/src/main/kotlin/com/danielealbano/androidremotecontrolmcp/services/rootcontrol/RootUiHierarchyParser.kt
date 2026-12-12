@@ -14,7 +14,7 @@ private const val MAX_XML_NODE_DEPTH = 100
 private const val MAX_XML_NODES = 20_000
 private const val MAX_FORMATTED_NODES = 300
 private const val MAX_TEXT_CHARS = 160
-private val BOUNDS_PATTERN = Regex("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
+
 
 /**
  * Converts the optional Android UiAutomator dump into the existing serializable node model.
@@ -34,11 +34,11 @@ internal class RootUiHierarchyParser {
 
         while (parser.eventType != XmlPullParser.END_DOCUMENT && root == null) {
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == NODE_TAG) {
+                packageName = parser.getAttributeValue(null, ATTR_PACKAGE)?.takeIf(String::isNotBlank)
                 root = parseNode(parser, depth = 0, index = 0, parentId = ROOT_NODE_PARENT_ID) {
                     nodeCount++
                     require(nodeCount <= MAX_XML_NODES) { "UI hierarchy contains too many nodes" }
                 }
-                packageName = parser.getAttributeValue(null, ATTR_PACKAGE)?.takeIf(String::isNotBlank)
             } else {
                 parser.next()
             }
@@ -121,7 +121,7 @@ internal class RootUiHierarchyParser {
         val text = parser.getAttributeValue(null, ATTR_TEXT)?.takeIf(String::isNotEmpty)
         val description = parser.getAttributeValue(null, ATTR_CONTENT_DESC)?.takeIf(String::isNotEmpty)
         val resourceId = parser.getAttributeValue(null, ATTR_RESOURCE_ID)?.takeIf(String::isNotEmpty)
-        val bounds = parseBounds(parser.getAttributeValue(null, ATTR_BOUNDS))
+        val bounds = parseRootUiHierarchyBounds(parser.getAttributeValue(null, ATTR_BOUNDS))
         val clickable = parser.booleanAttribute(ATTR_CLICKABLE)
         val longClickable = parser.booleanAttribute(ATTR_LONG_CLICKABLE)
         val focusable = parser.booleanAttribute(ATTR_FOCUSABLE)
@@ -168,23 +168,6 @@ internal class RootUiHierarchyParser {
         )
     }
 
-    private fun parseBounds(value: String?): BoundsData {
-        val match = value?.let(BOUNDS_PATTERN::matchEntire)
-            ?: throw IllegalArgumentException("UI hierarchy node is missing valid screen bounds")
-        val (left, top, right, bottom) = match.destructured
-        val bounds =
-            BoundsData(
-                left = left.toIntOrNull() ?: throw IllegalArgumentException("UI node left bound is invalid"),
-                top = top.toIntOrNull() ?: throw IllegalArgumentException("UI node top bound is invalid"),
-                right = right.toIntOrNull() ?: throw IllegalArgumentException("UI node right bound is invalid"),
-                bottom = bottom.toIntOrNull() ?: throw IllegalArgumentException("UI node bottom bound is invalid"),
-            )
-        require(bounds.right >= bounds.left && bounds.bottom >= bounds.top) {
-            "UI hierarchy node has inverted screen bounds"
-        }
-        return bounds
-    }
-
     private fun generateNodeId(
         resourceId: String?,
         className: String?,
@@ -214,7 +197,6 @@ internal class RootUiHierarchyParser {
     private companion object {
         const val NODE_TAG = "node"
         const val ATTR_CLASS = "class"
-        const val ATTR_PACKAGE = "package"
         const val ATTR_TEXT = "text"
         const val ATTR_CONTENT_DESC = "content-desc"
         const val ATTR_RESOURCE_ID = "resource-id"
@@ -229,4 +211,30 @@ internal class RootUiHierarchyParser {
         const val ATTR_DISPLAYED = "displayed"
         const val ATTR_HINT = "hint"
     }
+}
+
+private val ROOT_UI_BOUNDS_PATTERN = Regex("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
+
+/**
+ * Parses Android UiAutomator's [left,top][right,bottom] screen bounds.
+ *
+ * Missing/malformed geometry is rejected instead of inventing a zero-sized rectangle: the caller may
+ * use these bounds for privacy masking, where a silent fallback could leak screenshot content.
+ */
+internal fun parseRootUiHierarchyBounds(value: String?): BoundsData {
+    val match =
+        value?.let(ROOT_UI_BOUNDS_PATTERN::matchEntire)
+            ?: throw IllegalArgumentException("UI hierarchy node is missing valid screen bounds")
+    val (left, top, right, bottom) = match.destructured
+    val bounds =
+        BoundsData(
+            left = left.toIntOrNull() ?: throw IllegalArgumentException("UI node left bound is invalid"),
+            top = top.toIntOrNull() ?: throw IllegalArgumentException("UI node top bound is invalid"),
+            right = right.toIntOrNull() ?: throw IllegalArgumentException("UI node right bound is invalid"),
+            bottom = bottom.toIntOrNull() ?: throw IllegalArgumentException("UI node bottom bound is invalid"),
+        )
+    require(bounds.right >= bounds.left && bounds.bottom >= bounds.top) {
+        "UI hierarchy node has inverted screen bounds"
+    }
+    return bounds
 }
