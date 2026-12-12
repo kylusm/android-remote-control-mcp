@@ -316,6 +316,12 @@ class NodeActionToolsTest {
             }
 
         @Test
+        fun `maps hint and associated label search criteria`() {
+            assertEquals(FindBy.HINT_TEXT, mapFindBy("hint_text"))
+            assertEquals(FindBy.LABELED_BY_TEXT, mapFindBy("labeled_by"))
+        }
+
+        @Test
         fun `throws error for invalid by value`() =
             runTest {
                 val params =
