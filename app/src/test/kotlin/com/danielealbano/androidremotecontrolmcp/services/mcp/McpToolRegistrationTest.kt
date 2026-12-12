@@ -7,9 +7,9 @@ import com.danielealbano.androidremotecontrolmcp.mcp.tools.McpToolUtils
 import com.danielealbano.androidremotecontrolmcp.mcp.tools.ToolUsageRecorder
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.CompactTreeFormatter
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.WebViewNodeMerger
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenshotRedactor
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShellScratchDirectory
-import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
