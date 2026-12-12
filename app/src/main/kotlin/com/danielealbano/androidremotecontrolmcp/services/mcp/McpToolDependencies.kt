@@ -97,7 +97,6 @@ class ShellToolDeps
         val scratchDirectory: ShellScratchDirectory,
     )
 
-
 /** Independent KernelSU-backed visual-control capability and the privacy components it must honor. */
 class RootControlToolDeps
     @Inject
