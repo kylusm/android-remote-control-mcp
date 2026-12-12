@@ -72,21 +72,33 @@ private class RootControlStatusTool(
         registrar.addTool(
             toolName = TOOL_NAME,
             name = "$prefix$TOOL_NAME",
-            description = "Reports whether the independent KernelSU root-control agent is connected and which capabilities it exposes. Does not request root permission.",
+            description =
+                "Reports whether the independent KernelSU root-control agent is connected and which capabilities " +
+                    "it exposes. Does not request root permission.",
             inputSchema = emptySchema(),
         ) { _ ->
             when (val status = backend.status()) {
-                RootControlStatus.NotConnected ->
-                    McpToolUtils.textResult("KernelSU root-control agent is not connected. Call ${prefix}root_connect to request authorization and start it.")
-                RootControlStatus.RootPermissionNotGranted ->
+                RootControlStatus.NotConnected -> {
+                    McpToolUtils.textResult(
+                        "KernelSU root-control agent is not connected. Call ${prefix}root_connect to request " +
+                            "authorization and start it.",
+                    )
+                }
+
+                RootControlStatus.RootPermissionNotGranted -> {
                     McpToolUtils.textResult("KernelSU root permission has not been granted to this app.")
-                is RootControlStatus.Ready ->
+                }
+
+                is RootControlStatus.Ready -> {
                     McpToolUtils.textResult(
                         "KernelSU root-control agent ready: version=${status.agentVersion}, uid=${status.rootUid}, " +
                             "capabilities=${status.capabilities.joinToString { it.name.lowercase() }}",
                     )
-                is RootControlStatus.Unavailable ->
+                }
+
+                is RootControlStatus.Unavailable -> {
                     McpToolUtils.textResult("KernelSU root-control agent unavailable: ${status.reason}")
+                }
             }
         }
     }
@@ -106,21 +118,32 @@ private class RootControlConnectTool(
         registrar.addTool(
             toolName = TOOL_NAME,
             name = "$prefix$TOOL_NAME",
-            description = "Requests the user's KernelSU authorization and starts the dedicated root-control agent. This is separate from the app's Shell tools. No arbitrary shell command is executed.",
+            description =
+                "Requests the user's KernelSU authorization and starts the dedicated root-control agent. This is " +
+                    "separate from the app's Shell tools. No arbitrary shell command is executed.",
             inputSchema = emptySchema(),
         ) { _ ->
             when (val status = backend.connect()) {
-                is RootControlStatus.Ready ->
+                is RootControlStatus.Ready -> {
                     McpToolUtils.textResult(
                         "KernelSU root-control agent connected: version=${status.agentVersion}, uid=${status.rootUid}, " +
                             "capabilities=${status.capabilities.joinToString { it.name.lowercase() }}",
                     )
-                RootControlStatus.NotConnected ->
+                }
+
+                RootControlStatus.NotConnected -> {
                     throw McpToolException.PermissionDenied("KernelSU root-control agent did not connect")
-                RootControlStatus.RootPermissionNotGranted ->
+                }
+
+                RootControlStatus.RootPermissionNotGranted -> {
                     throw McpToolException.PermissionDenied("KernelSU root permission was not granted to this app")
-                is RootControlStatus.Unavailable ->
-                    throw McpToolException.ActionFailed("KernelSU root-control agent unavailable: ${status.reason}")
+                }
+
+                is RootControlStatus.Unavailable -> {
+                    throw McpToolException.ActionFailed(
+                        "KernelSU root-control agent unavailable: ${status.reason}",
+                    )
+                }
             }
         }
     }
@@ -140,7 +163,8 @@ private class RootControlDisconnectTool(
         registrar.addTool(
             toolName = TOOL_NAME,
             name = "$prefix$TOOL_NAME",
-            description = "Stops the dedicated KernelSU root-control agent and closes its private app-to-agent channel.",
+            description =
+                "Stops the dedicated KernelSU root-control agent and closes its private app-to-agent channel.",
             inputSchema = emptySchema(),
         ) { _ ->
             backend.disconnect()
@@ -238,16 +262,18 @@ private class RootGetScreenTool(
                 "Captures the screen using the independent KernelSU root agent (no app AccessibilityService required). " +
                     "Optionally includes a system UIAutomator hierarchy. If Privacy Mode is enabled, a hierarchy is " +
                     "required to locate and mask sensitive regions; otherwise the screenshot is withheld.",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
                     putJsonObject(PARAM_INCLUDE_HIERARCHY) {
                         put("type", "boolean")
                         put("default", false)
                         put("description", "Include a compact UI hierarchy snapshot alongside the screenshot.")
                     }
-                },
-                required = emptyList(),
-            ),
+                        },
+                    required = emptyList(),
+                ),
         ) { request -> execute(request.arguments) }
     }
 
@@ -281,10 +307,18 @@ private class RootControlActionTool(
         registrar.addTool(
             toolName = TOOL_TAP,
             name = "$prefix$TOOL_TAP",
-            description = "Injects a tap through Android's privileged input system. Coordinates are normalized fractions of the logical screen (0.0 to 1.0), independent of resolution and density. Does not use the app AccessibilityService.",
+            description =
+                "Injects a tap through Android's privileged input system. Coordinates are normalized fractions of " +
+                    "the logical screen (0.0 to 1.0), independent of resolution and density. Does not use the app " +
+                    "AccessibilityService.",
             inputSchema = coordinateSchema("Tap X", "Tap Y"),
         ) { request ->
-            perform(RootInputAction.Tap(requireCoordinate(request.arguments, "x"), requireCoordinate(request.arguments, "y")))
+            perform(
+                RootInputAction.Tap(
+                    requireCoordinate(request.arguments, "x"),
+                    requireCoordinate(request.arguments, "y"),
+                ),
+            )
         }
     }
 
@@ -297,9 +331,13 @@ private class RootControlActionTool(
         registrar.addTool(
             toolName = TOOL_LONG_PRESS,
             name = "$prefix$TOOL_LONG_PRESS",
-            description = "Injects a long press through Android's privileged input system. Coordinates are normalized fractions (0.0 to 1.0); duration_ms must be between 300 and 10000.",
-            inputSchema = ToolSchema(
-                properties = buildJsonObject {
+            description =
+                "Injects a long press through Android's privileged input system. Coordinates are normalized " +
+                    "fractions (0.0 to 1.0); duration_ms must be between 300 and 10000.",
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
                     putCoordinateProperty("x", "Normalized X coordinate")
                     putCoordinateProperty("y", "Normalized Y coordinate")
                     putJsonObject("duration_ms") {
@@ -307,9 +345,9 @@ private class RootControlActionTool(
                         put("default", 1000)
                         put("description", "Press duration in milliseconds (300 to 10000)")
                     }
-                },
-                required = listOf("x", "y"),
-            ),
+                        },
+                    required = listOf("x", "y"),
+                ),
         ) { request ->
             val args = request.arguments
             perform(
@@ -331,7 +369,9 @@ private class RootControlActionTool(
         registrar.addTool(
             toolName = TOOL_SWIPE,
             name = "$prefix$TOOL_SWIPE",
-            description = "Injects a swipe through Android's privileged input system. All coordinates are normalized fractions (0.0 to 1.0); duration_ms must be between 50 and 10000.",
+            description =
+                "Injects a swipe through Android's privileged input system. All coordinates are normalized " +
+                    "fractions (0.0 to 1.0); duration_ms must be between 50 and 10000.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putCoordinateProperty("from_x", "Normalized start X")
@@ -343,9 +383,9 @@ private class RootControlActionTool(
                         put("default", 300)
                         put("description", "Swipe duration in milliseconds (50 to 10000)")
                     }
-                },
-                required = listOf("from_x", "from_y", "to_x", "to_y"),
-            ),
+                        },
+                    required = listOf("from_x", "from_y", "to_x", "to_y"),
+                ),
         ) { request ->
             val args = request.arguments
             perform(
@@ -369,18 +409,23 @@ private class RootControlActionTool(
         registrar.addTool(
             toolName = TOOL_TYPE_TEXT,
             name = "$prefix$TOOL_TYPE_TEXT",
-            description = "Types text through Android's privileged key-event injection using the current virtual keyboard mapping. Text must be encodable by the active Android KeyCharacterMap; maximum length is 16384 characters.",
+            description =
+                "Types text through Android's privileged key-event injection using the current virtual keyboard " +
+                    "mapping. Text must be encodable by the active Android KeyCharacterMap; maximum length is " +
+                    "16384 characters.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("text") {
                         put("type", "string")
                         put("description", "Text to type")
                     }
-                },
-                required = listOf("text"),
-            ),
+                        },
+                    required = listOf("text"),
+                ),
         ) { request ->
-            perform(RootInputAction.TypeText(McpToolUtils.requireString(request.arguments, "text")))
+            perform(
+                RootInputAction.TypeText(McpToolUtils.requireString(request.arguments, "text")),
+            )
         }
     }
 
@@ -400,11 +445,13 @@ private class RootControlActionTool(
                         put("type", "integer")
                         put("description", "Android KeyEvent key code (0 to 1000)")
                     }
-                },
-                required = listOf("key_code"),
-            ),
+                        },
+                    required = listOf("key_code"),
+                ),
         ) { request ->
-            perform(RootInputAction.PressKey(McpToolUtils.requireInt(request.arguments, "key_code")))
+            perform(
+                RootInputAction.PressKey(McpToolUtils.requireInt(request.arguments, "key_code")),
+            )
         }
     }
 
