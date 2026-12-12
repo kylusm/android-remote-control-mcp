@@ -14,7 +14,7 @@ private const val MAX_XML_NODE_DEPTH = 100
 private const val MAX_XML_NODES = 20_000
 private const val MAX_FORMATTED_NODES = 300
 private const val MAX_TEXT_CHARS = 160
-private val BOUNDS_PATTERN = Regex("\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]")
+private val BOUNDS_PATTERN = Regex("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
 
 /**
  * Converts the optional Android UiAutomator dump into the existing serializable node model.
@@ -38,7 +38,7 @@ internal class RootUiHierarchyParser {
                     nodeCount++
                     require(nodeCount <= MAX_XML_NODES) { "UI hierarchy contains too many nodes" }
                 }
-                packageName = root?.resourceId?.substringBefore(":id/")?.takeIf { it.isNotBlank() }
+                packageName = parser.getAttributeValue(null, ATTR_PACKAGE)?.takeIf(String::isNotBlank)
             } else {
                 parser.next()
             }
@@ -170,9 +170,19 @@ internal class RootUiHierarchyParser {
 
     private fun parseBounds(value: String?): BoundsData {
         val match = value?.let(BOUNDS_PATTERN::matchEntire)
-            ?: return BoundsData(0, 0, 0, 0)
+            ?: throw IllegalArgumentException("UI hierarchy node is missing valid screen bounds")
         val (left, top, right, bottom) = match.destructured
-        return BoundsData(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+        val bounds =
+            BoundsData(
+                left = left.toIntOrNull() ?: throw IllegalArgumentException("UI node left bound is invalid"),
+                top = top.toIntOrNull() ?: throw IllegalArgumentException("UI node top bound is invalid"),
+                right = right.toIntOrNull() ?: throw IllegalArgumentException("UI node right bound is invalid"),
+                bottom = bottom.toIntOrNull() ?: throw IllegalArgumentException("UI node bottom bound is invalid"),
+            )
+        require(bounds.right >= bounds.left && bounds.bottom >= bounds.top) {
+            "UI hierarchy node has inverted screen bounds"
+        }
+        return bounds
     }
 
     private fun generateNodeId(
@@ -204,6 +214,7 @@ internal class RootUiHierarchyParser {
     private companion object {
         const val NODE_TAG = "node"
         const val ATTR_CLASS = "class"
+        const val ATTR_PACKAGE = "package"
         const val ATTR_TEXT = "text"
         const val ATTR_CONTENT_DESC = "content-desc"
         const val ATTR_RESOURCE_ID = "resource-id"
