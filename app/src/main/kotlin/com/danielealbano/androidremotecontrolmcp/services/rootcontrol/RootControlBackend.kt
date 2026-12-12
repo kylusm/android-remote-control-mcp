@@ -1,5 +1,8 @@
 package com.danielealbano.androidremotecontrolmcp.services.rootcontrol
 
+private const val MAX_ROOT_INPUT_TEXT_LENGTH = 16_384
+private const val MAX_ROOT_ANDROID_KEY_CODE = 1000
+
 /**
  * Capabilities exposed by the optional KernelSU privileged control agent.
  *
@@ -116,7 +119,7 @@ sealed interface RootInputAction {
     ) : RootInputAction {
         init {
             require(text.isNotEmpty()) { "Text must not be empty" }
-            require(text.length <= MAX_TEXT_LENGTH) { "Text must not exceed $MAX_TEXT_LENGTH characters" }
+            require(text.length <= MAX_ROOT_INPUT_TEXT_LENGTH) { "Text must not exceed $MAX_TEXT_LENGTH characters" }
             require('\u0000' !in text) { "Text must not contain NUL characters" }
         }
     }
@@ -125,7 +128,7 @@ sealed interface RootInputAction {
         val keyCode: Int,
     ) : RootInputAction {
         init {
-            require(keyCode in 0..MAX_ANDROID_KEY_CODE) { "Key code is outside the supported range" }
+            require(keyCode in 0..MAX_ROOT_ANDROID_KEY_CODE) { "Key code is outside the supported range" }
         }
     }
 
