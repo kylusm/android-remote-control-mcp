@@ -17,6 +17,7 @@ private const val ROOT_AGENT_CAP_UI_HIERARCHY = 1 shl 2
 private const val ROOT_AGENT_MAX_FRAME_BYTES = 32 * 1024 * 1024
 private const val ROOT_AGENT_MAX_XML_BYTES = 16 * 1024 * 1024
 private const val MAX_BATCH_STEPS = 64
+private const val MAX_BATCH_DURATION_MS = 75_000L
 private const val STABILITY_POLL_INTERVAL_MS = 120L
 private const val STABLE_FRAME_MATCHES_REQUIRED = 2
 private const val STABLE_SIMILARITY_PERCENT = 99.0
@@ -185,8 +186,25 @@ class RootControlBackendImpl
             requireSession()
             val results = ArrayList<RootControlStepResult>(steps.size)
             var stoppedAfterFailure = false
+            val batchStartedAt = SystemClock.elapsedRealtime()
 
             for ((index, step) in steps.withIndex()) {
+                val elapsedBatchMs = SystemClock.elapsedRealtime() - batchStartedAt
+                if (elapsedBatchMs >= MAX_BATCH_DURATION_MS) {
+                    results +=
+                        RootControlStepResult(
+                            index = index,
+                            succeeded = false,
+                            durationMs = 0L,
+                            screenChanged = null,
+                            error =
+                                "Batch execution budget of $MAX_BATCH_DURATION_MS ms was exhausted; " +
+                                    "remaining steps were not started",
+                        )
+                    stoppedAfterFailure = true
+                    break
+                }
+
                 val startedAt = SystemClock.elapsedRealtime()
                 try {
                     val before =
