@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -151,8 +152,8 @@ class OpenAiSecureTunnelProvider
                 process = started
                 runtimeDirectory = runtime.directory
                 _status.value = TunnelStatus.Connecting
-                startOutputReader(started)
-                startMonitor(started, runtime.healthUrlFile)
+                val output = startOutputReader(started, runtime)
+                startMonitor(started, runtime.healthUrlFile, output)
                 Log.i(TAG, "OpenAI Secure MCP Tunnel runtime started")
             } catch (e: IOException) {
                 handleStartupFailure(runtime, launchedProcess, e)
@@ -216,35 +217,50 @@ class OpenAiSecureTunnelProvider
             }
         }
 
-        private fun startOutputReader(active: Process) {
+        private fun startOutputReader(
+            active: Process,
+            runtime: RuntimeLaunch,
+        ): OpenAiTunnelProcessOutput {
+            val output =
+                OpenAiTunnelProcessOutput(
+                    listOf(runtime.tunnelId, runtime.runtimeApiKey, runtime.bearerToken).filterNotNull(),
+                )
             outputReaderJob =
                 scope.launch {
                     try {
                         active.inputStream.bufferedReader().use { reader ->
-                            while (reader.readLine() != null && isActive) {
-                                // Drain output without forwarding unreviewed third-party lines to logs.
+                            while (isActive) {
+                                val line = reader.readLine() ?: break
+                                output.append(line)
                             }
                         }
                     } catch (_: IOException) {
                         // A closed process stream is expected during shutdown.
                     }
                 }
+            return output
         }
 
         private fun startMonitor(
             active: Process,
             healthUrlFile: File,
+            output: OpenAiTunnelProcessOutput,
         ) {
-            monitorJob = scope.launch { monitorRuntime(active, healthUrlFile) }
+            monitorJob = scope.launch { monitorRuntime(active, healthUrlFile, output) }
         }
 
         private suspend fun monitorRuntime(
             active: Process,
             healthUrlFile: File,
+            output: OpenAiTunnelProcessOutput,
         ) {
             try {
-                if (!waitUntilReady(active, healthUrlFile)) {
-                    failIfCurrent(active, "OpenAI tunnel-client did not become ready before the startup timeout")
+                if (!waitUntilReady(active, healthUrlFile, output)) {
+                    val details = output.failureDetails()?.let { "\n$it" }.orEmpty()
+                    failIfCurrent(
+                        active,
+                        "OpenAI tunnel-client did not become ready before the startup timeout$details",
+                    )
                     return
                 }
 
@@ -258,7 +274,8 @@ class OpenAiSecureTunnelProvider
                 }
 
                 val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
-                failIfCurrent(active, "OpenAI tunnel-client stopped (code $exitCode)")
+                awaitOutputDrain()
+                failIfCurrent(active, processExitMessage("OpenAI tunnel-client stopped", exitCode, output))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -276,6 +293,7 @@ class OpenAiSecureTunnelProvider
         private suspend fun waitUntilReady(
             active: Process,
             healthUrlFile: File,
+            output: OpenAiTunnelProcessOutput,
         ): Boolean {
             val deadline = System.nanoTime() + STARTUP_TIMEOUT_NANOS
             var ready = false
@@ -284,7 +302,11 @@ class OpenAiSecureTunnelProvider
                 monitoring = currentCoroutineContext().isActive && process === active
                 if (monitoring && !active.isAlive) {
                     val exitCode = withContext(Dispatchers.IO) { active.waitFor() }
-                    failIfCurrent(active, "OpenAI tunnel-client exited before becoming ready (code $exitCode)")
+                    awaitOutputDrain()
+                    failIfCurrent(
+                        active,
+                        processExitMessage("OpenAI tunnel-client exited before becoming ready", exitCode, output),
+                    )
                     monitoring = false
                 }
 
@@ -295,6 +317,19 @@ class OpenAiSecureTunnelProvider
                 }
             }
             return ready && process === active
+        }
+
+        private suspend fun awaitOutputDrain() {
+            withTimeoutOrNull(OUTPUT_DRAIN_TIMEOUT_MS) { outputReaderJob?.join() }
+        }
+
+        private fun processExitMessage(
+            description: String,
+            exitCode: Int,
+            output: OpenAiTunnelProcessOutput,
+        ): String {
+            val details = output.failureDetails()?.let { "\n$it" }.orEmpty()
+            return "$description (code $exitCode)$details"
         }
 
         private suspend fun failIfCurrent(
@@ -439,5 +474,6 @@ class OpenAiSecureTunnelProvider
             const val HEALTH_READ_TIMEOUT_MS = 1_000
             const val PROCESS_STOP_TIMEOUT_SECONDS = 3L
             const val PROCESS_FORCE_STOP_TIMEOUT_SECONDS = 2L
+            const val OUTPUT_DRAIN_TIMEOUT_MS = 300L
         }
     }
