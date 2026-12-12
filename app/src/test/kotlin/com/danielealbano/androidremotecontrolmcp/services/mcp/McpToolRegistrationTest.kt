@@ -9,6 +9,7 @@ import com.danielealbano.androidremotecontrolmcp.services.accessibility.CompactT
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.WebViewNodeMerger
 import com.danielealbano.androidremotecontrolmcp.services.screencapture.ScreenshotRedactor
 import com.danielealbano.androidremotecontrolmcp.services.shell.ShellScratchDirectory
+import com.danielealbano.androidremotecontrolmcp.services.rootcontrol.RootControlBackend
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -67,6 +68,13 @@ class McpToolRegistrationTest {
                 deps.shellToolContext.authorizer,
                 deps.shellToolContext.settingsRepository,
                 mockk<ShellScratchDirectory> { every { path() } returns File("/scratch") },
+            ),
+            RootControlToolDeps(
+                mockk<RootControlBackend>(relaxed = true),
+                deps.privacyModeManager,
+                deps.privacyToolGate,
+                deps.screenshotEncoder,
+                ScreenshotRedactor(),
             ),
             ContactsToolDeps(deps.contactsManager, deps.idempotencyStore, deps.privacyModeManager),
             McpIntegrationTestHelper.callsToolDeps(deps),
